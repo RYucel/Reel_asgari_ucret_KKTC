@@ -198,6 +198,28 @@
             display: inline-block;
             margin-right: 6px;
         }
+
+        /* Date Input Styles */
+        .date-inputs {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+        .date-input {
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 7px 10px;
+            border-radius: 6px;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 13px;
+            color-scheme: dark; /* Modern tarayıcılarda koyu tema takvim için */
+            cursor: pointer;
+        }
+        .date-input:focus {
+            outline: none;
+            border-color: var(--accent-nominal);
+        }
     </style>
 </head>
 <body>
@@ -251,7 +273,16 @@
         </div>
 
         <div class="control-group">
-            <label>Zaman Aralığı</label>
+            <label>Özel Tarih Aralığı</label>
+            <div class="date-inputs">
+                <input type="month" id="startDate" class="date-input">
+                <span style="color: var(--text-muted);">-</span>
+                <input type="month" id="endDate" class="date-input">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Hızlı Filtre</label>
             <div class="toggle-buttons">
                 <button class="btn time-btn active" data-years="all">Tüm Zamanlar</button>
                 <button class="btn time-btn" data-years="10">Son 10 Yıl</button>
@@ -263,8 +294,9 @@
         <div class="control-group">
             <label>Y Ekseni Ölçeği</label>
             <div class="toggle-buttons">
-                <button class="btn scale-btn active" data-scale="linear">Doğrusal (Linear)</button>
-                <button class="btn scale-btn" data-scale="logarithmic">Logaritmik (Log)</button>
+                <button class="btn scale-btn active" data-scale="linear">Doğrusal</button>
+                <button class="btn scale-btn" data-scale="logarithmic">Logaritmik</button>
+                <button class="btn scale-btn" data-scale="percent">% Değişim</button>
             </div>
         </div>
     </div>
@@ -936,7 +968,7 @@
                     borderColor: '#58a6ff',
                     backgroundColor: 'rgba(88, 166, 255, 0.1)',
                     borderWidth: 2,
-                    pointRadius: 0, // No points for clean lines
+                    pointRadius: 0, 
                     pointHoverRadius: 5,
                     pointHoverBackgroundColor: '#58a6ff',
                     tension: 0.1,
@@ -992,11 +1024,12 @@
                         },
                         label: function(context) {
                             let label = context.dataset.label || '';
-                            if (label) {
-                                label += ': ';
-                            }
+                            if (label) label += ': ';
                             if (context.parsed.y !== null) {
-                                if (context.dataset.yAxisID === 'yNominal') {
+                                if (context.dataset.yAxisID === 'yPercent') {
+                                    let val = context.parsed.y;
+                                    label += (val >= 0 ? '+' : '') + val.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + '%';
+                                } else if (context.dataset.yAxisID === 'yNominal') {
                                     label += '₺' + context.parsed.y.toLocaleString('tr-TR', {maximumFractionDigits: 0});
                                 } else if (context.dataset.label.includes('USD')) {
                                     label += '$' + context.parsed.y.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -1008,18 +1041,14 @@
                         }
                     }
                 },
-                legend: {
-                    display: false // We use custom controls
-                }
+                legend: { display: false }
             },
             scales: {
                 x: {
                     type: 'time',
                     time: {
                         unit: 'year',
-                        displayFormats: {
-                            year: 'yyyy'
-                        }
+                        displayFormats: { year: 'yyyy' }
                     },
                     grid: {
                         color: 'rgba(48, 54, 61, 0.5)',
@@ -1034,45 +1063,131 @@
                 yNominal: {
                     type: 'linear',
                     position: 'left',
-                    grid: {
-                        color: 'rgba(48, 54, 61, 0.5)'
-                    },
+                    grid: { color: 'rgba(48, 54, 61, 0.5)' },
                     ticks: {
-                        callback: function(value, index, values) {
+                        callback: function(value) {
                             if (value >= 1e9) return '₺' + (value / 1e9) + 'Mr';
                             if (value >= 1e6) return '₺' + (value / 1e6) + 'M';
                             if (value >= 1e3) return '₺' + (value / 1e3) + 'B';
                             return '₺' + value;
                         }
                     },
-                    title: {
-                        display: true,
-                        text: 'Cari Ücret (Nominal)',
-                        color: '#58a6ff'
-                    }
+                    title: { display: true, text: 'Cari Ücret (Nominal)', color: '#58a6ff' },
+                    display: true
                 },
                 yLinear: {
                     type: 'linear',
                     position: 'right',
-                    grid: {
-                        drawOnChartArea: false // Only show nominal grid
-                    },
+                    grid: { drawOnChartArea: false },
+                    ticks: { callback: function(value) { return value.toLocaleString('tr-TR'); } },
+                    title: { display: true, text: 'Reel / USD ($)', color: '#f778ba' },
+                    display: true
+                },
+                yPercent: {
+                    type: 'linear',
+                    position: 'left',
+                    grid: { color: 'rgba(48, 54, 61, 0.5)' },
                     ticks: {
-                        callback: function(value, index, values) {
-                            return value.toLocaleString('tr-TR');
-                        }
+                        callback: function(value) { return (value >= 0 ? '+' : '') + value.toFixed(0) + '%'; }
                     },
-                    title: {
-                        display: true,
-                        text: 'Reel / USD ($)',
-                        color: '#f778ba'
-                    }
+                    title: { display: true, text: 'Başlangıç Tarihine Göre Değişim (%)', color: '#c9d1d9' },
+                    display: false // Gizli başlangıç durumu
                 }
             }
         }
     });
 
-    // 4. Controls Logic
+    // 4. Date Input Limits Setup
+    const firstDate = chartData[0].date;
+    const lastDate = chartData[chartData.length-1].date;
+    
+    const toMonthStr = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    
+    const startDateInput = document.getElementById('startDate');
+    const endDateInput = document.getElementById('endDate');
+
+    startDateInput.min = toMonthStr(firstDate);
+    startDateInput.max = toMonthStr(lastDate);
+    endDateInput.min = toMonthStr(firstDate);
+    endDateInput.max = toMonthStr(lastDate);
+
+    // Varsayılan değerleri ata
+    startDateInput.value = toMonthStr(firstDate);
+    endDateInput.value = toMonthStr(lastDate);
+
+    // 5. Master Update Function
+    function applyScaleAndData() {
+        const scaleType = document.querySelector('.scale-btn.active').dataset.scale;
+        
+        // Get dates from inputs
+        const startStr = startDateInput.value;
+        const endStr = endDateInput.value;
+        
+        let minD = startStr ? new Date(startStr + '-01T00:00:00') : null;
+        let maxD = endStr ? new Date(endStr + '-01T00:00:00') : null;
+        
+        // X Ekseni sınırlarını ayarla
+        chart.options.scales.x.min = minD;
+        chart.options.scales.x.max = maxD;
+        
+        // Yüzde değişim için başlangıç verisini bul
+        let baseIdx = 0;
+        if (minD) {
+            baseIdx = chartData.findIndex(d => d.date >= minD);
+            if (baseIdx === -1) baseIdx = 0;
+        }
+        const base = chartData[baseIdx] || chartData[0];
+
+        if (scaleType === 'percent') {
+            // Verileri normalize et (Yüzde değişim)
+            chart.data.datasets[0].data = chartData.map((d, i) => ({
+                x: d.date,
+                y: i < baseIdx || !base.nominal ? null : ((d.nominal / base.nominal) - 1) * 100
+            }));
+            chart.data.datasets[1].data = chartData.map((d, i) => ({
+                x: d.date,
+                y: i < baseIdx || !base.real ? null : ((d.real / base.real) - 1) * 100
+            }));
+            chart.data.datasets[2].data = chartData.map((d, i) => ({
+                x: d.date,
+                y: i < baseIdx || !base.usd || !d.usd ? null : ((d.usd / base.usd) - 1) * 100
+            }));
+            
+            // Eksenleri güncelle
+            chart.options.scales.yNominal.display = false;
+            chart.options.scales.yLinear.display = false;
+            chart.options.scales.yPercent.display = true;
+            
+            chart.data.datasets[0].yAxisID = 'yPercent';
+            chart.data.datasets[1].yAxisID = 'yPercent';
+            chart.data.datasets[2].yAxisID = 'yPercent';
+            
+            // Başlığı güncelle
+            chart.options.scales.yPercent.title.text = `${formatDate(base.date)} Tarihine Göre Değişim (%)`;
+            
+        } else {
+            // Ham verileri geri yükle
+            chart.data.datasets[0].data = chartData.map(d => ({ x: d.date, y: d.nominal }));
+            chart.data.datasets[1].data = chartData.map(d => ({ x: d.date, y: d.real }));
+            chart.data.datasets[2].data = chartData.map(d => ({ x: d.date, y: d.usd }));
+            
+            // Eksen tiplerini ayarla (Log veya Linear)
+            chart.options.scales.yNominal.type = scaleType;
+            chart.options.scales.yLinear.type = scaleType;
+            
+            chart.options.scales.yNominal.display = true;
+            chart.options.scales.yLinear.display = true;
+            chart.options.scales.yPercent.display = false;
+            
+            chart.data.datasets[0].yAxisID = 'yNominal';
+            chart.data.datasets[1].yAxisID = 'yLinear';
+            chart.data.datasets[2].yAxisID = 'yLinear';
+        }
+        
+        chart.update();
+    }
+
+    // 6. Event Listeners
     const toggleNominal = document.getElementById('toggleNominal');
     const toggleReal = document.getElementById('toggleReal');
     const toggleUsd = document.getElementById('toggleUsd');
@@ -1093,33 +1208,46 @@
         btn.addEventListener('click', function() {
             document.querySelectorAll('.scale-btn').forEach(b => b.classList.remove('active'));
             this.classList.add('active');
-            const scaleType = this.dataset.scale;
-            
-            chart.options.scales.yNominal.type = scaleType;
-            chart.options.scales.yLinear.type = scaleType;
-            
-            chart.update();
+            applyScaleAndData();
         });
     });
 
-    // Time Range Toggle
+    // Time Range Toggle (Quick Filters)
     document.querySelectorAll('.time-btn').forEach(btn => {
         btn.addEventListener('click', function() {
             document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
             this.classList.add('active');
             const years = this.dataset.years;
             
-            let minDate = null;
+            let start = new Date(firstDate); 
+            let end = new Date(lastDate);
+            
             if (years !== 'all') {
-                const latestDate = chartData[chartData.length - 1].date;
-                minDate = new Date(latestDate);
-                minDate.setFullYear(minDate.getFullYear() - parseInt(years));
+                start = new Date(end);
+                start.setFullYear(start.getFullYear() - parseInt(years));
             }
             
-            chart.options.scales.x.min = minDate;
-            chart.update();
+            // Update date inputs to match quick filter
+            startDateInput.value = toMonthStr(start);
+            endDateInput.value = toMonthStr(end);
+            
+            applyScaleAndData();
         });
     });
+
+    // Custom Date Input Listeners
+    startDateInput.addEventListener('change', () => {
+        document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+        applyScaleAndData();
+    });
+    
+    endDateInput.addEventListener('change', () => {
+        document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+        applyScaleAndData();
+    });
+
+    // Initial Render
+    applyScaleAndData();
 
 </script>
 
