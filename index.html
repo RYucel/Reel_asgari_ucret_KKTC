@@ -1,1255 +1,549 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>KKTC Asgari Ücret Analiz Paneli</title>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@300;400;500;700&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --bg-color: #0d1117;
-            --panel-bg: #161b22;
-            --border-color: #30363d;
-            --text-main: #c9d1d9;
-            --text-muted: #8b949e;
-            --accent-nominal: #58a6ff;
-            --accent-real: #f778ba;
-            --accent-usd: #3fb950;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KKTC Reel Asgari Ücret · 2015–2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --paper:#F1F3EF; --surface:#FCFDFB; --ink:#15201B; --muted:#5C6B63;
+    --hair:#D8DDD5; --hair2:#E7EBE4;
+    --gain:#0C7C61; --gain-soft:rgba(12,124,97,.14);
+    --loss:#B23A24; --loss-soft:rgba(178,58,36,.14);
+    --nominal:#B07C1E; --cpi:#5A6E7C; --base:#9AA79E;
+    --ctp:#1F9D4D; --dp:#D62828; --ubp:#E08519;
+    --ctp-soft:rgba(31,157,77,.12); --dp-soft:rgba(214,40,40,.12); --ubp-soft:rgba(224,133,25,.12);
+    --shadow:0 1px 2px rgba(21,32,27,.04),0 8px 24px rgba(21,32,27,.05);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    font-family:'IBM Plex Sans',system-ui,sans-serif;
+    background:var(--paper); color:var(--ink);
+    line-height:1.5; padding:clamp(14px,3.5vw,40px);
+    max-width:1120px; margin:0 auto;
+  }
+  .mono{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+  h1,h2,.disp{font-family:'Space Grotesk',sans-serif}
 
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
+  /* ---- Header ---- */
+  header{margin-bottom:clamp(20px,3vw,32px)}
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:.14em;
+    text-transform:uppercase; color:var(--muted); display:flex; gap:10px; align-items:center;
+  }
+  .eyebrow::before{content:""; width:26px; height:1px; background:var(--ink); display:inline-block}
+  h1{
+    font-size:clamp(28px,5.4vw,46px); font-weight:600; line-height:1.04;
+    letter-spacing:-.02em; margin:.32em 0 .28em;
+  }
+  .lede{max-width:60ch; color:var(--muted); font-size:clamp(14px,1.6vw,16px)}
 
-        body {
-            background-color: var(--bg-color);
-            color: var(--text-main);
-            font-family: 'Space Grotesk', sans-serif;
-            padding: 24px;
-            min-height: 100vh;
-        }
+  /* ---- Controls ---- */
+  .controls{
+    background:var(--surface); border:1px solid var(--hair); border-radius:14px;
+    padding:clamp(14px,2vw,20px); margin:clamp(20px,3vw,28px) 0; box-shadow:var(--shadow);
+  }
+  .ctl-label{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--muted);margin-bottom:9px;display:block;
+  }
+  .presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+  .preset{
+    font-family:'IBM Plex Mono',monospace;font-size:12.5px;
+    background:transparent;border:1px solid var(--hair);color:var(--ink);
+    padding:7px 12px;border-radius:999px;cursor:pointer;transition:.15s;white-space:nowrap;
+  }
+  .preset:hover{border-color:var(--ink);background:#fff}
+  .preset.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+  .range{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end}
+  .field{flex:1;min-width:140px}
+  select{
+    width:100%;font-family:'IBM Plex Mono',monospace;font-size:15px;color:var(--ink);
+    background:var(--surface);border:1px solid var(--hair);border-radius:10px;
+    padding:10px 12px;cursor:pointer;appearance:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235C6B63' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 12px center;
+  }
+  select:focus-visible,.preset:focus-visible,.toggle:focus-visible{outline:2px solid var(--gain);outline-offset:2px}
+  .arrow{color:var(--muted);padding-bottom:11px;font-size:18px}
 
-        .dashboard {
-            max-width: 1400px;
-            margin: 0 auto;
-            display: flex;
-            flex-direction: column;
-            gap: 24px;
-        }
+  /* ---- Summary cards ---- */
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:clamp(20px,3vw,28px)}
+  .card{
+    background:var(--surface);border:1px solid var(--hair);border-radius:14px;
+    padding:clamp(16px,2vw,22px);box-shadow:var(--shadow);position:relative;overflow:hidden;
+  }
+  .card .k{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+  .card .v{font-family:'Space Grotesk',sans-serif;font-size:clamp(26px,4vw,38px);
+    font-weight:600;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
+  .card .sub{font-size:12.5px;color:var(--muted);margin-top:8px}
+  .card.hero{grid-column:span 1}
+  .card.hero::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--base)}
+  .card.hero.pos::before{background:var(--gain)} .card.hero.neg::before{background:var(--loss)}
+  .card.hero.pos .v{color:var(--gain)} .card.hero.neg .v{color:var(--loss)}
 
-        header h1 {
-            font-weight: 700;
-            font-size: 24px;
-            letter-spacing: -0.5px;
-            margin-bottom: 8px;
-        }
+  .verdict{
+    background:var(--surface);border:1px solid var(--hair);border-radius:14px;
+    padding:16px 20px;margin-bottom:clamp(20px,3vw,28px);font-size:15px;
+    display:flex;gap:12px;align-items:baseline;box-shadow:var(--shadow);
+  }
+  .verdict .tag{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;
+    text-transform:uppercase;padding:3px 8px;border-radius:6px;white-space:nowrap}
+  .verdict.pos .tag{background:var(--gain-soft);color:var(--gain)}
+  .verdict.neg .tag{background:var(--loss-soft);color:var(--loss)}
+  .verdict.flat .tag{background:#e7ebe4;color:var(--muted)}
 
-        header p {
-            color: var(--text-muted);
-            font-size: 14px;
-            font-weight: 300;
-        }
+  /* ---- Chart panels ---- */
+  .panel{
+    background:var(--surface);border:1px solid var(--hair);border-radius:16px;
+    padding:clamp(16px,2.4vw,26px);margin-bottom:18px;box-shadow:var(--shadow);
+  }
+  .panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;
+    flex-wrap:wrap;margin-bottom:6px}
+  .panel-head h2{font-size:clamp(16px,2.2vw,20px);font-weight:600;letter-spacing:-.01em}
+  .panel-head p{font-size:13px;color:var(--muted);max-width:52ch;margin-top:4px}
+  .toggles{display:flex;gap:8px;flex-wrap:wrap}
+  .toggle{font-family:'IBM Plex Mono',monospace;font-size:12px;background:transparent;
+    border:1px solid var(--hair);color:var(--muted);padding:6px 11px;border-radius:8px;cursor:pointer;transition:.15s}
+  .toggle:hover{border-color:var(--ink);color:var(--ink)}
+  .toggle.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+  .chart-wrap{position:relative;height:clamp(280px,44vw,430px);margin-top:14px}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font-size:12.5px;color:var(--muted)}
+  .legend span{display:flex;align-items:center;gap:7px}
+  .swatch{width:14px;height:3px;border-radius:2px;display:inline-block}
+  .swatch.dot{width:8px;height:8px;border-radius:50%}
 
-        .control-panel {
-            background-color: var(--panel-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 8px;
-            padding: 20px;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 32px;
-            align-items: center;
-            justify-content: space-between;
-        }
+  /* ---- Table ---- */
+  .tbl-wrap{overflow-x:auto;margin-top:14px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:520px}
+  th,td{text-align:right;padding:10px 12px;border-bottom:1px solid var(--hair2)}
+  th:first-child,td:first-child{text-align:left}
+  thead th{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--muted);font-weight:500;border-bottom:1px solid var(--hair)}
+  tbody td{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+  tbody tr:hover{background:var(--paper)}
+  .pos-t{color:var(--gain)} .neg-t{color:var(--loss)}
 
-        .control-group {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
+  /* ---- Government ranked bars ---- */
+  .govlegend{display:flex;gap:16px;flex-wrap:wrap;margin-top:14px;font-size:12.5px;color:var(--muted)}
+  .govlegend span{display:flex;align-items:center;gap:7px}
+  .govlegend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+  .partycards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0 6px}
+  .pcard{border:1px solid var(--hair);border-radius:12px;padding:14px 16px;position:relative;overflow:hidden}
+  .pcard::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px}
+  .pcard.ctp::before{background:var(--ctp)} .pcard.dp::before{background:var(--dp)} .pcard.ubp::before{background:var(--ubp)}
+  .pcard .pname{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:15px;display:flex;align-items:center;gap:8px}
+  .pcard .pmeta{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);margin:6px 0 10px}
+  .pcard .pbig{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums;font-size:22px;font-weight:600;line-height:1}
+  .pcard .psub{font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--muted);margin-top:5px}
+  .govlist{margin-top:18px;display:flex;flex-direction:column;gap:3px}
+  .govrow{display:grid;grid-template-columns:150px 1fr 74px;align-items:center;gap:12px;
+    padding:9px 10px;border-radius:9px;cursor:pointer;transition:background .13s;position:relative}
+  .govrow:hover{background:var(--paper)}
+  .govrow.win{background:rgba(21,32,27,.045);box-shadow:inset 0 0 0 1px var(--hair)}
+  .govname{font-family:'IBM Plex Sans',sans-serif;font-size:13.5px;font-weight:500;line-height:1.2;display:flex;align-items:center;gap:7px}
+  .pdot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+  .govname small{display:block;font-family:'IBM Plex Mono',monospace;font-size:10.5px;
+    color:var(--muted);font-weight:400;letter-spacing:.02em;margin-top:2px}
+  .govbar-track{position:relative;height:22px;background:linear-gradient(90deg,transparent 49.6%,var(--hair) 49.6%,var(--hair) 50.4%,transparent 50.4%);border-radius:4px}
+  .govbar{position:absolute;top:3px;height:16px;border-radius:3px;min-width:2px;opacity:.9}
+  .govbar.pos{left:50%} .govbar.neg{right:50%}
+  .govval{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums;
+    font-size:14px;font-weight:600;text-align:right;color:var(--ink)}
+  .winbadge{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.08em;
+    text-transform:uppercase;background:var(--ink);color:var(--paper);padding:2px 6px;border-radius:5px;
+    position:absolute;top:-7px;left:8px}
+  .govnote{font-size:12.5px;color:var(--muted);margin-top:16px;line-height:1.6}
+  @media(max-width:560px){
+    .partycards{grid-template-columns:1fr}
+    .govrow{grid-template-columns:108px 1fr 58px;gap:8px;padding:8px 6px}
+    .govname{font-size:12px} .govval{font-size:12.5px}
+  }
 
-        .control-group label {
-            font-size: 11px;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            color: var(--text-muted);
-            font-family: 'JetBrains Mono', monospace;
-        }
+  /* ---- Methodology ---- */
+  details{background:var(--surface);border:1px solid var(--hair);border-radius:14px;
+    padding:4px 20px;margin-bottom:18px;box-shadow:var(--shadow)}
+  summary{font-family:'Space Grotesk',sans-serif;font-weight:500;font-size:15px;
+    cursor:pointer;padding:14px 0;list-style:none;display:flex;justify-content:space-between;align-items:center}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"+";font-family:'IBM Plex Mono',monospace;color:var(--muted);font-size:20px}
+  details[open] summary::after{content:"−"}
+  details .body{padding:0 0 18px;font-size:13.5px;color:var(--muted);max-width:70ch}
+  details .body p{margin-bottom:10px} details .body strong{color:var(--ink);font-weight:600}
+  details .body code{font-family:'IBM Plex Mono',monospace;background:var(--paper);
+    padding:2px 6px;border-radius:5px;font-size:12.5px;color:var(--ink)}
+  footer{font-size:12px;color:var(--muted);text-align:center;padding-top:8px;line-height:1.7}
+  footer a{color:var(--muted)}
 
-        .toggle-buttons {
-            display: flex;
-            gap: 8px;
-        }
-
-        .btn {
-            background-color: transparent;
-            border: 1px solid var(--border-color);
-            color: var(--text-muted);
-            padding: 8px 16px;
-            border-radius: 6px;
-            cursor: pointer;
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 13px;
-            transition: all 0.2s ease;
-        }
-
-        .btn:hover {
-            border-color: var(--text-muted);
-            color: var(--text-main);
-        }
-
-        .btn.active {
-            background-color: rgba(88, 166, 255, 0.1);
-            border-color: var(--accent-nominal);
-            color: var(--accent-nominal);
-        }
-
-        .chart-container {
-            background-color: var(--panel-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 8px;
-            padding: 24px;
-            height: 500px;
-            position: relative;
-        }
-
-        .kpi-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 16px;
-        }
-
-        .kpi-card {
-            background-color: var(--panel-bg);
-            border: 1px solid var(--border-color);
-            border-left: 3px solid var(--border-color);
-            border-radius: 6px;
-            padding: 16px;
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }
-
-        .kpi-card.nominal { border-left-color: var(--accent-nominal); }
-        .kpi-card.real { border-left-color: var(--accent-real); }
-        .kpi-card.usd { border-left-color: var(--accent-usd); }
-
-        .kpi-title {
-            font-size: 12px;
-            color: var(--text-muted);
-            font-family: 'JetBrains Mono', monospace;
-        }
-
-        .kpi-value {
-            font-size: 22px;
-            font-weight: 500;
-            color: var(--text-main);
-        }
-
-        .kpi-sub {
-            font-size: 12px;
-            color: var(--text-muted);
-        }
-
-        /* Custom Checkbox Styles */
-        .checkbox-wrapper {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            cursor: pointer;
-            user-select: none;
-        }
-        .checkbox-wrapper input {
-            display: none;
-        }
-        .custom-checkbox {
-            width: 16px;
-            height: 16px;
-            border: 1px solid var(--border-color);
-            border-radius: 4px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: background 0.2s;
-        }
-        .checkbox-wrapper input:checked + .custom-checkbox {
-            background-color: var(--text-main);
-            border-color: var(--text-main);
-        }
-        .checkbox-wrapper input:checked + .custom-checkbox::after {
-            content: '✓';
-            color: var(--bg-color);
-            font-size: 12px;
-            font-weight: bold;
-        }
-        .checkbox-label {
-            font-size: 14px;
-        }
-        .dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            display: inline-block;
-            margin-right: 6px;
-        }
-
-        /* Date Input Styles */
-        .date-inputs {
-            display: flex;
-            gap: 12px;
-            align-items: center;
-        }
-        .date-input {
-            background-color: var(--bg-color);
-            border: 1px solid var(--border-color);
-            color: var(--text-main);
-            padding: 7px 10px;
-            border-radius: 6px;
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 13px;
-            color-scheme: dark; /* Modern tarayıcılarda koyu tema takvim için */
-            cursor: pointer;
-        }
-        .date-input:focus {
-            outline: none;
-            border-color: var(--accent-nominal);
-        }
-    </style>
+  @media(max-width:640px){
+    .cards{grid-template-columns:1fr;gap:12px}
+    .arrow{display:none}
+    .field{min-width:100%}
+  }
+  @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
 </head>
 <body>
+<header>
+  <div class="eyebrow">KKTC · Kasım 1983 – Haziran 2026</div>
+  <h1>Asgari ücret ne kadar değil,<br>ne <em>alabildiği</em> kadar.</h1>
+  <p class="lede">KKTC'nin kuruluşundan bugüne, nominal asgari ücret milyonlarca kat arttı — ama enflasyondan arındırılınca satın alma gücünün gerçekte ne yaptığını görmek için bir başlangıç ayı seçin. Aşağıda hangi <strong style="color:var(--ink)">hükümet döneminde</strong> reel ücretin en çok yükseldiğini de görebilirsiniz.</p>
+</header>
 
-<div class="dashboard">
-    <header>
-        <h1>KKTC Asgari Ücret Analiz Paneli</h1>
-        <p>1977 - 2026 Dönemi Cari, Reel ve USD Bazlı Asgari Ücret Değişimleri</p>
-    </header>
-
-    <!-- KPI Cards -->
-    <div class="kpi-grid">
-        <div class="kpi-card nominal">
-            <span class="kpi-title">GÜNCEL Cari ÜCRET</span>
-            <span class="kpi-value" id="kpiNominal">₺0</span>
-            <span class="kpi-sub" id="kpiNominalDate">-</span>
-        </div>
-        <div class="kpi-card real">
-            <span class="kpi-title">GÜNCEL Reel ÜCRET (Baz: May-77)</span>
-            <span class="kpi-value" id="kpiReal">0</span>
-            <span class="kpi-sub" id="kpiRealDate">-</span>
-        </div>
-        <div class="kpi-card usd">
-            <span class="kpi-title">GÜNCEL USD KARŞILIĞI</span>
-            <span class="kpi-value" id="kpiUsd">$0</span>
-            <span class="kpi-sub" id="kpiUsdDate">-</span>
-        </div>
+<div class="controls">
+  <span class="ctl-label">Hazır dönemler</span>
+  <div class="presets" id="presets"></div>
+  <span class="ctl-label">Ya da kendin seç</span>
+  <div class="range">
+    <div class="field">
+      <label class="ctl-label" for="start" style="margin-bottom:6px">Başlangıç</label>
+      <select id="start"></select>
     </div>
-
-    <!-- Controls -->
-    <div class="control-panel">
-        <div class="control-group">
-            <label>Veri Setleri</label>
-            <div style="display: flex; gap: 16px; margin-top: 4px;">
-                <label class="checkbox-wrapper">
-                    <input type="checkbox" id="toggleNominal" checked>
-                    <span class="custom-checkbox"></span>
-                    <span class="checkbox-label"><span class="dot" style="background: var(--accent-nominal);"></span>Cari Ücret</span>
-                </label>
-                <label class="checkbox-wrapper">
-                    <input type="checkbox" id="toggleReal" checked>
-                    <span class="custom-checkbox"></span>
-                    <span class="checkbox-label"><span class="dot" style="background: var(--accent-real);"></span>Reel Ücret</span>
-                </label>
-                <label class="checkbox-wrapper">
-                    <input type="checkbox" id="toggleUsd" checked>
-                    <span class="custom-checkbox"></span>
-                    <span class="checkbox-label"><span class="dot" style="background: var(--accent-usd);"></span>USD Ücret</span>
-                </label>
-            </div>
-        </div>
-
-        <div class="control-group">
-            <label>Özel Tarih Aralığı</label>
-            <div class="date-inputs">
-                <input type="month" id="startDate" class="date-input">
-                <span style="color: var(--text-muted);">-</span>
-                <input type="month" id="endDate" class="date-input">
-            </div>
-        </div>
-
-        <div class="control-group">
-            <label>Hızlı Filtre</label>
-            <div class="toggle-buttons">
-                <button class="btn time-btn active" data-years="all">Tüm Zamanlar</button>
-                <button class="btn time-btn" data-years="10">Son 10 Yıl</button>
-                <button class="btn time-btn" data-years="5">Son 5 Yıl</button>
-                <button class="btn time-btn" data-years="2">Son 2 Yıl</button>
-            </div>
-        </div>
-
-        <div class="control-group">
-            <label>Y Ekseni Ölçeği</label>
-            <div class="toggle-buttons">
-                <button class="btn scale-btn active" data-scale="linear">Doğrusal</button>
-                <button class="btn scale-btn" data-scale="logarithmic">Logaritmik</button>
-                <button class="btn scale-btn" data-scale="percent">% Değişim</button>
-            </div>
-        </div>
+    <div class="arrow">→</div>
+    <div class="field">
+      <label class="ctl-label" for="end" style="margin-bottom:6px">Bitiş</label>
+      <select id="end"></select>
     </div>
-
-    <!-- Chart -->
-    <div class="chart-container">
-        <canvas id="wageChart"></canvas>
-    </div>
+  </div>
 </div>
 
-<!-- Raw Data (Parsed via JS) -->
-<script type="text/plain" id="rawData">
-0 | ﻿Date | Min Wage | CPI | USDTL | TUR_CPI | Reel_wage
-1 | May-77 | 1820 | 103 | 17.85 |  | 1820
-2 | Jun-77 | 1820 | 104.04 | 17.85 |  | 1801.806997
-3 | Jul-77 | 1820 | 107.77 | 17.85 |  | 1739.445115
-4 | Aug-77 | 1820 | 110.51 | 17.85 |  | 1696.317075
-5 | Sep-77 | 1820 | 112.03 | 18.564 |  | 1673.301794
-6 | Oct-77 | 1820 | 119.3 | 19.635 |  | 1571.332775
-7 | Nov-77 | 1820 | 120.54 | 19.635 |  | 1555.168409
-8 | Dec-77 | 1820 | 120.22 | 19.635 |  | 1559.307935
-9 | Jan-78 | 1820 | 122.41 | 19.635 |  | 1531.410832
-10 | Feb-78 | 1820 | 124.58 | 19.635 |  | 1504.735913
-11 | Mar-78 | 1820 | 124.89 | 25.5 |  | 1501.000881
-12 | Apr-78 | 1820 | 127.26 | 25.5 |  | 1473.047305
-13 | May-78 | 1820 | 136.11 | 25.5 |  | 1377.268386
-14 | Jun-78 | 1820 | 136.54 | 25.5 |  | 1372.931009
-15 | Jul-78 | 1820 | 137.79 | 25.5 |  | 1360.476087
-16 | Aug-78 | 1863.64 | 138.21 | 25.5 |  | 1388.864192
-17 | Sep-78 | 2780 | 145.49 | 25.5 |  | 1968.107774
-18 | Oct-78 | 2780 | 156.7 | 25.5 |  | 1827.313338
-19 | Nov-78 | 2780 | 158.25 | 25.5 |  | 1809.415482
-20 | Dec-78 | 2780 | 159.18 | 25.5 |  | 1798.844076
-21 | Jan-79 | 2780 | 171.47 | 25.5 |  | 1669.913104
-22 | Feb-79 | 2780 | 175.2 | 25.5 |  | 1634.360731
-23 | Mar-79 | 2780 | 180.18 | 25.5 |  | 1589.188589
-24 | Apr-79 | 2780 | 189.27 | 26.571 |  | 1512.865219
-25 | May-79 | 2780 | 191.6 | 27.03 |  | 1494.467641
-26 | Jun-79 | 2780 | 215.78 | 32.81 |  | 1326.999722
-27 | Jul-79 | 3485.91 | 224.9 | 35.7 |  | 1596.481681
-28 | Aug-79 | 4333 | 236.01 | 35.7 |  | 1891.01733
-29 | Sep-79 | 4333 | 251.9 | 35.7 |  | 1771.730846
-30 | Oct-79 | 4333 | 263.52 | 35.7 |  | 1693.605798
-31 | Nov-79 | 4333 | 275.37 | 35.7 |  | 1620.724843
-32 | Dec-79 | 4333 | 282.8 | 35.7 |  | 1578.143564
-33 | Jan-80 | 4333 | 328.11 | 43.81363636 |  | 1360.211514
-34 | Feb-80 | 4333 | 362.72 | 71.4 |  | 1230.422916
-35 | Mar-80 | 4333 | 366.12 | 71.4 |  | 1218.996504
-36 | Apr-80 | 8041.86 | 367.06 | 74.99047619 |  | 2256.610854
-37 | May-80 | 8660 | 379.3 | 75.17 |  | 2351.647772
-38 | Jun-80 | 8660 | 433.64 | 78.5147619 |  | 2056.95969
-39 | Jul-80 | 8660 | 434.98 | 79.56 |  | 2050.623017
-40 | Aug-80 | 8660 | 449.1 | 81.48666667 |  | 1986.150078
-41 | Sep-80 | 8660 | 474.29 | 81.6 |  | 1880.663729
-42 | Oct-80 | 8660 | 499.01 | 83.64473684 |  | 1787.499249
-43 | Nov-80 | 8660 | 531.93 | 88.9075 |  | 1676.874777
-44 | Dec-80 | 8660 | 545.73 | 90.63521739 |  | 1634.471259
-45 | Jan-81 | 8660 | 570.71 | 91.55428571 |  | 1562.930385
-46 | Feb-81 | 8660 | 592.96 | 97.2505 |  | 1504.283594
-47 | Mar-81 | 8660 | 604.2 | 97.77136364 |  | 1476.299239
-48 | Apr-81 | 8660 | 577.23 | 98.92190476 |  | 1545.27658
-49 | May-81 | 8660 | 594.48 | 103.839 |  | 1500.437357
-50 | Jun-81 | 10238.18 | 619.12 | 109.255 |  | 1703.276489
-51 | Jul-81 | 13000 | 614.28 | 115.2773913 |  | 2179.787719
-52 | Aug-81 | 13000 | 665.36 | 122.6515 |  | 2012.444391
-53 | Sep-81 | 13000 | 691.77 | 122.7490909 |  | 1935.614438
-54 | Oct-81 | 13000 | 739.99 | 126.9773684 |  | 1809.483912
-55 | Nov-81 | 13000 | 806.89 | 129.7828571 |  | 1659.457919
-56 | Dec-81 | 13000 | 779.55 | 132.3373913 |  | 1717.657623
-57 | Jan-82 | 13000 | 793.52 | 138.493 |  | 1687.418087
-58 | Feb-82 | 13000 | 827.56 | 145.361 | 373.3 | 1618.00957
-59 | Mar-82 | 13000 | 787.65 | 147.2243478 | 381.8 | 1699.993652
-60 | Apr-82 | 13000 | 790.34 | 150.22 | 390.5 | 1694.207556
-61 | May-82 | 13000 | 834.98 | 151.728 | 394.2 | 1603.631225
-62 | Jun-82 | 19136.36 | 861.35 | 161.645 | 395.4 | 2288.320752
-63 | Jul-82 | 22000 | 862.25 | 168.604 | 402.1 | 2628.008118
-64 | Aug-82 | 22000 | 915.19 | 173.942381 | 406.2 | 2475.988593
-65 | Sep-82 | 22000 | 944.82 | 177.2188889 | 411.7 | 2398.340425
-66 | Oct-82 | 22000 | 996.11 | 179.757 | 424.5 | 2274.849163
-67 | Nov-82 | 22000 | 1012.21 | 185.0127273 | 436 | 2238.665889
-68 | Dec-82 | 22000 | 1038.32 | 188.8269565 | 446.1 | 2182.371523
-69 | Jan-83 | 22000 | 1089.3 | 190.8133333 | 461.7 | 2080.235013
-70 | Feb-83 | 22000 | 1104.8 | 196.7105 | 481.1 | 2051.049964
-71 | Mar-83 | 22000 | 1129.03 | 201.71 | 492.2 | 2007.032585
-72 | Apr-83 | 22000 | 1131.96 | 209.572381 | 503.2 | 2001.837521
-73 | May-83 | 22000 | 1146.63 | 214.2519048 | 510.6 | 1976.225984
-74 | Jun-83 | 22000 | 1171.47 | 221.4013636 | 514 | 1934.321835
-75 | Jul-83 | 23639.44 | 1180.59 | 227.4588889 | 520.8 | 2062.411438
-76 | Aug-83 | 24270 | 1207.44 | 238.4109091 | 526.2 | 2070.338899
-77 | Sep-83 | 24270 | 1228.2 | 246.628 | 538.5 | 2035.344406
-78 | Oct-83 | 24270 | 1284.21 | 250.722381 | 555.9 | 1946.574158
-79 | Nov-83 | 24270 | 1337.32 | 261.7304545 | 585.4 | 1869.268388
-80 | Dec-83 | 24270 | 1389.56 | 279.4140909 | 607.3 | 1798.993926
-81 | Jan-84 | 24270 | 1520.53 | 303.86 | 632.8 | 1644.038592
-82 | Feb-84 | 26280 | 1545.24 | 313.1542857 | 654.6 | 1751.727887
-83 | Mar-84 | 30300 | 1572.36 | 316.6859091 | 664.6 | 1984.850798
-84 | Apr-84 | 30300 | 1621.65 | 331.2275 | 685.2 | 1924.521321
-85 | May-84 | 30300 | 1705.66 | 353.2117391 | 727.9 | 1829.731599
-86 | Jun-84 | 30300 | 1784.3 | 363.9780952 | 763.2 | 1749.089279
-87 | Jul-84 | 30300 | 1816.59 | 377.7295238 | 812.7 | 1717.999108
-88 | Aug-84 | 30300 | 1864.07 | 388.0104545 | 820.2 | 1674.239701
-89 | Sep-84 | 30300 | 1926.95 | 403.5483333 | 840.6 | 1619.606113
-90 | Oct-84 | 30300 | 2047.55 | 415.8827273 | 858 | 1524.211863
-91 | Nov-84 | 30300 | 2201.96 | 418.7745455 | 895.4 | 1417.328199
-92 | Dec-84 | 30300 | 2372.29 | 436.4852381 | 929.9 | 1315.564286
-93 | Jan-85 | 46000 | 2375.26 | 453.9013636 | 947.2 | 1994.728998
-94 | Feb-85 | 46000 | 2432.14 | 470.5985 | 1000 | 1948.078647
-95 | Mar-85 | 46000 | 2512.42 | 495.5057143 | 1033 | 1885.831191
-96 | Apr-85 | 46000 | 2583.12 | 503.212381 | 1082.4 | 1834.215987
-97 | May-85 | 46000 | 2662.89 | 525.9673913 | 1091.4 | 1779.269891
-98 | Jun-85 | 46000 | 2694.01 | 535.5361111 | 1117.6 | 1758.71656
-99 | Jul-85 | 46000 | 2757.85 | 535.3647826 | 1109.1 | 1718.004968
-100 | Aug-85 | 46000 | 3369.4 | 537.0370588 | 1124.9 | 1406.185077
-101 | Sep-85 | 46000 | 3504.47 | 553.4490476 | 1154 | 1351.987604
-102 | Oct-85 | 46000 | 3610.83 | 551.7704545 | 1208.8 | 1312.163685
-103 | Nov-85 | 46000 | 3505.57 | 560.5361905 | 1284.5 | 1351.563369
-104 | Dec-85 | 46000 | 3393.22 | 573.7490909 | 1344.1 | 1396.313826
-105 | Jan-86 | 75000 | 3633.98 | 588.7759091 | 1365.8 | 2125.768441
-106 | Feb-86 | 75000 | 3784.71 | 597.9685 | 1409.5 | 2041.107509
-107 | Mar-86 | 75000 | 4038.3 | 639.6528571 | 1434 | 1912.93366
-108 | Apr-86 | 75000 | 4042.96 | 674.0642857 | 1452.7 | 1910.728773
-109 | May-86 | 75000 | 4095.18 | 677.217619 | 1458.2 | 1886.363969
-110 | Jun-86 | 75000 | 4108.11 | 689.0277778 | 1485.9 | 1880.426766
-111 | Jul-86 | 75000 | 4470.73 | 685.4117391 | 1521.4 | 1727.905734
-112 | Aug-86 | 75000 | 4630.85 | 686.2873684 | 1549.9 | 1668.160273
-113 | Sep-86 | 75000 | 4637.71 | 699.2813636 | 1563.4 | 1665.692766
-114 | Oct-86 | 75000 | 4710.14 | 714.5977273 | 1599.4 | 1640.078639
-115 | Nov-86 | 75000 | 4800.7 | 749.416 | 1716.8 | 1609.140334
-116 | Dec-86 | 75000 | 5024.91 | 758.3930435 | 1755.9 | 1537.340967
-117 | Jan-87 | 90000 | 5184.71 | 754.257619 | 1784.7 | 1787.949567
-118 | Feb-87 | 90000 | 5247.74 | 761.8575 | 1837.2 | 1766.474711
-119 | Mar-87 | 90000 | 5479.47 | 777.2281818 | 1886.8 | 1691.769459
-120 | Apr-87 | 90000 | 5527.37 | 791.5257143 | 1957.3 | 1677.108643
-121 | May-87 | 90000 | 5595.38 | 807.5147368 | 1998.3 | 1656.72394
-122 | Jun-87 | 90000 | 5885.01 | 837.1377273 | 2096.9 | 1575.188487
-123 | Jul-87 | 90000 | 5996.22 | 869.2886957 | 2094.7 | 1545.973964
-124 | Aug-87 | 90000 | 6018.46 | 892.0494444 | 2134.8 | 1540.26113
-125 | Sep-87 | 90000 | 6252.57 | 914.6254545 | 2171.4 | 1482.590359
-126 | Oct-87 | 90000 | 6760.73 | 948.6842857 | 2234.9 | 1371.153707
-127 | Nov-87 | 90000 | 6954.49 | 959.5014286 | 2342.2 | 1332.951805
-128 | Dec-87 | 90000 | 7185.97 | 995.9656522 | 2488.5 | 1290.013735
-129 | Jan-88 | 121000 | 7766.59 | 1077.352 | 2767.2 | 1604.693952
-130 | Feb-88 | 121000 | 8413.66 | 1156.207143 | 2932.8 | 1481.28163
-131 | Mar-88 | 121000 | 8918.5 | 1205.58913 | 3090.3 | 1397.432304
-132 | Apr-88 | 121000 | 9096 | 1251.244286 | 3324.1 | 1370.162709
-133 | May-88 | 121000 | 9236.12 | 1297.382632 | 3486.6 | 1349.376145
-134 | Jun-88 | 121000 | 9445.95 | 1354.040909 | 3568.8 | 1319.401437
-135 | Jul-88 | 121000 | 9804.53 | 1419.604444 | 3646 | 1271.147113
-136 | Aug-88 | 121000 | 10400.25 | 1500.676818 | 3746.9 | 1198.336578
-137 | Sep-88 | 121000 | 10643.13 | 1589.623182 | 3874.6 | 1170.990113
-138 | Oct-88 | 121000 | 11033.33 | 1723.967143 | 4062.1 | 1129.577381
-139 | Nov-88 | 121000 | 11343.77 | 1727.37 | 4365.3 | 1098.66473
-140 | Dec-88 | 121000 | 11682.23 | 1800.035217 | 4665.7 | 1066.833986
-141 | Jan-89 | 205001 | 12349.08 | 1851.705 | 4848.3 | 1709.852313
-142 | Feb-89 | 205001 | 13326.37 | 1912.6305 | 5112.8 | 1584.460209
-143 | Mar-89 | 205001 | 13605.9 | 1982.711739 | 5334.4 | 1551.907849
-144 | Apr-89 | 205001 | 14110.36 | 2058.705 | 5469.2 | 1496.425534
-145 | May-89 | 205001 | 14496.96 | 2073.72 | 5666.5 | 1456.519367
-146 | Jun-89 | 205001 | 14622.72 | 2121.12 | 5809.4 | 1443.992841
-147 | Jul-89 | 205001 | 15515.93 | 2144.670526 | 6113.7 | 1360.866091
-148 | Aug-89 | 205001 | 16405.56 | 2187.454545 | 6460.8 | 1287.069932
-149 | Sep-89 | 205001 | 16557.19 | 2244.666667 | 6716.5 | 1275.283004
-150 | Oct-89 | 205001 | 16818.75 | 2279.318182 | 7033 | 1255.450197
-151 | Nov-89 | 205001 | 17284.52 | 2316.590909 | 7566.8 | 1221.619287
-152 | Dec-89 | 205001 | 17734.96 | 2314.5 | 7903.7 | 1190.592085
-153 | Jan-90 | 340500 | 18876.82 | 2333.227273 | 8182.5 | 1857.913568
-154 | Feb-90 | 340500 | 20730.08 | 2381.5 | 8492.7 | 1691.816915
-155 | Mar-90 | 340500 | 21427.83 | 2457.454545 | 8851.8 | 1636.726631
-156 | Apr-90 | 340500 | 22172.3 | 2504.333333 | 9285.3 | 1581.770948
-157 | May-90 | 340500 | 22754.36 | 2552.608696 | 9656.4 | 1541.309006
-158 | Jun-90 | 340500 | 23449.24 | 2631.666667 | 9828.6 | 1495.634827
-159 | Jul-90 | 340500 | 24019.81 | 2668.833333 | 10126.1 | 1460.107303
-160 | Aug-90 | 340500 | 26778.51 | 2682.045455 | 10315.9 | 1309.688254
-161 | Sep-90 | 340500 | 28054.73 | 2721.15 | 10608.9 | 1250.110053
-162 | Oct-90 | 340500 | 28726.62 | 2744.363636 | 11302 | 1220.871094
-163 | Nov-90 | 340500 | 29374.07 | 2779.727273 | 12118 | 1193.961205
-164 | Dec-90 | 340500 | 30045.24 | 2876.904762 | 12839.2 | 1167.289727
-165 | Jan-91 | 520000 | 31045.53 | 2996.454545 | 13140.9 | 1725.208106
-166 | Feb-91 | 520000 | 31976.11 | 3143.2 | 13697.2 | 1675.000493
-167 | Mar-91 | 520000 | 33253.77 | 3543 | 14397.8 | 1610.644447
-168 | Apr-91 | 520000 | 34614.8 | 3794.777778 | 14903.4 | 1547.315021
-169 | May-91 | 520000 | 35448.36 | 3985.347826 | 15439.8 | 1510.930266
-170 | Jun-91 | 520000 | 37201.74 | 4221.294118 | 16050.3 | 1439.717605
-171 | Jul-91 | 520000 | 38092.08 | 4382.043478 | 16858.4 | 1406.066563
-172 | Aug-91 | 520000 | 38809.96 | 4512.52381 | 17326.1 | 1380.058109
-173 | Sep-91 | 520000 | 40518.06 | 4651.52381 | 18110.9 | 1321.879675
-174 | Oct-91 | 520000 | 41782.07 | 4846.136364 | 18999.8 | 1281.889576
-175 | Nov-91 | 520000 | 42818.3 | 4952.666667 | 20244.4 | 1250.867036
-176 | Dec-91 | 520000 | 43965.89 | 5060 | 21527.4 | 1218.217122
-177 | Jan-92 | 806000 | 47227.6 | 5322.590909 | 22484.4 | 1757.82805
-178 | Feb-92 | 806000 | 52002.68 | 5674.45 | 24484.5 | 1596.417723
-179 | Mar-92 | 806000 | 53765.4 | 6100.045455 | 25773.1 | 1544.078534
-180 | Apr-92 | 806000 | 55197.55 | 6429.55 | 26739.9 | 1504.01603
-181 | May-92 | 806000 | 56330.78 | 6715.85 | 27087.2 | 1473.759106
-182 | Jun-92 | 806000 | 57373.47 | 6889.6 | 27344.6 | 1446.975405
-183 | Jul-92 | 806000 | 59186.48 | 6952.347826 | 28146.4 | 1402.651416
-184 | Aug-92 | 806000 | 61136.75 | 7101.666667 | 29088.4 | 1357.90666
-185 | Sep-92 | 806000 | 63400.34 | 7280.545455 | 30239.6 | 1309.425155
-186 | Oct-92 | 806000 | 66012.44 | 7567.47619 | 32393.4 | 1257.611444
-187 | Nov-92 | 806000 | 68550.52 | 8123.238095 | 35056.9 | 1211.048436
-188 | Dec-92 | 806000 | 71827.32 | 8359.956522 | 36529.3 | 1155.799771
-189 | Jan-93 | 1373000 | 75368.56 | 8711.8 | 37748.4 | 1876.365954
-190 | Feb-93 | 1373000 | 80533.11 | 9049.7 | 39859 | 1756.035499
-191 | Mar-93 | 1373000 | 84656.42 | 9386.65 | 41223.2 | 1670.50532
-192 | Apr-93 | 1373000 | 86552.8 | 9558.190476 | 42554.2 | 1633.904391
-193 | May-93 | 1373000 | 87877.17 | 9980.65 | 43585.2 | 1609.280317
-194 | Jun-93 | 1373000 | 90030.81 | 10560.66667 | 45626.4 | 1570.78449
-195 | Jul-93 | 1373000 | 94471.01 | 11186.63636 | 47886.3 | 1496.95658
-196 | Aug-93 | 1373000 | 98978.76 | 11646.42857 | 51242.5 | 1428.781286
-197 | Sep-93 | 1373000 | 100890.96 | 11882.31818 | 52571.5 | 1401.701401
-198 | Oct-93 | 1373000 | 103441.97 | 12508.514 | 54698.3 | 1367.133669
-199 | Nov-93 | 1373000 | 108365.78 | 13377.45636 | 58242.8 | 1305.015292
-200 | Dec-93 | 1373000 | 115756.55 | 14061.69565 | 62524.6 | 1221.693286
-201 | Jan-94 | 3000000 | 121335.73 | 15194.61905 | 64695.4 | 2546.652993
-202 | Feb-94 | 3000000 | 132390.63 | 17740.4 | 66960.6 | 2334.002036
-203 | Mar-94 | 3000000 | 161586.49 | 20628.09524 | 70957.9 | 1912.288583
-204 | Apr-94 | 3000000 | 193119.22 | 32222.7619 | 74563.3 | 1600.047888
-205 | May-94 | 3000000 | 242373.25 | 33900.05263 | 94060.4 | 1274.893166
-206 | Jun-94 | 3000000 | 250536.52 | 31746.04545 | 102017.4 | 1233.353126
-207 | Jul-94 | 3000000 | 262350.26 | 31031.85714 | 105781.4 | 1177.814728
-208 | Aug-94 | 5000000 | 288565.36 | 31727.45455 | 109424.6 | 1784.690997
-209 | Sep-94 | 5000000 | 308050.82 | 33984.5 | 111796.4 | 1671.802075
-210 | Oct-94 | 5000000 | 323109.01 | 34952.14286 | 118202.8 | 1593.889319
-211 | Nov-94 | 5000000 | 339038.88 | 36331 | 129547.5 | 1518.999827
-212 | Dec-94 | 5000000 | 364639.6 | 37477.81818 | 139730.9 | 1412.353458
-213 | Jan-95 | 9420000 | 399411.77 | 40237.40909 | 150181.2 | 2429.222354
-214 | Feb-95 | 9420000 | 426709.81 | 41108.95 | 160157.9 | 2273.816953
-215 | Mar-95 | 9420000 | 459197.56 | 41866.81818 | 169734.2 | 2112.946767
-216 | Apr-95 | 9420000 | 464405.23 | 42411.55 | 176157 | 2089.252957
-217 | May-95 | 9420000 | 472700.71 | 43173.78947 | 187480.3 | 2052.588413
-218 | Jun-95 | 9420000 | 479903.93 | 43293.45455 | 193123.4 | 2021.779651
-219 | Jul-95 | 9420000 | 513000.32 | 44570.80952 | 195964.4 | 1891.343849
-220 | Aug-95 | 9420000 | 548981.17 | 46735.13636 | 200940.5 | 1767.383023
-221 | Sep-95 | 11590000 | 583841.72 | 47892.66667 | 208885.2 | 2044.680877
-222 | Oct-95 | 11590000 | 597380.09 | 50125.13636 | 223951.8 | 1998.342462
-223 | Nov-95 | 11590000 | 609667.37 | 52517.5 | 241048.9 | 1958.067725
-224 | Dec-95 | 11590000 | 627724.98 | 56872 | 254771 | 1901.740472
-225 | Jan-96 | 14800000 | 670062.53 | 60594.27273 | 263667.2 | 2275.011558
-226 | Feb-96 | 14800000 | 713973.09 | 64214.44444 | 285264.7 | 2135.094475
-227 | Mar-96 | 14800000 | 744161.33 | 68447.47619 | 295517 | 2048.480536
-228 | Apr-96 | 14800000 | 771731.73 | 72725.05263 | 310001.8 | 1975.297815
-229 | May-96 | 14800000 | 819783.56 | 76919.63636 | 332090.4 | 1859.515212
-230 | Jun-96 | 14800000 | 857175.73 | 79877.9 | 347727.4 | 1778.398462
-231 | Jul-96 | 14800000 | 929625.35 | 82910.52174 | 355114.9 | 1639.800378
-232 | Aug-96 | 14800000 | 1009465.74 | 85120.85714 | 358313.4 | 1510.105732
-233 | Sep-96 | 14800000 | 1048283.61 | 89069.95238 | 375232.8 | 1454.18662
-234 | Oct-96 | 14800000 | 1088935.33 | 93956.81818 | 397006 | 1399.899478
-235 | Nov-96 | 14800000 | 1129336.99 | 98727.2381 | 427281.3 | 1349.818534
-236 | Dec-96 | 14800000 | 1177255.16 | 104968.1364 | 452087.9 | 1294.876465
-237 | Jan-97 | 23000000 | 1238357.42 | 112359.7727 | 462066.5 | 1913.017972
-238 | Feb-97 | 23000000 | 1342478.47 | 119480 | 486939.2 | 1764.64655
-239 | Mar-97 | 23000000 | 1462548.77 | 125160.4762 | 514911.9 | 1619.775045
-240 | Apr-97 | 23000000 | 1519522.69 | 131220 | 544979.3 | 1559.042202
-241 | May-97 | 23000000 | 1563454.09 | 137425.7143 | 591125 | 1515.234771
-242 | Jun-97 | 23000000 | 1580555.26 | 144425.7143 | 614478.8 | 1498.840351
-243 | Jul-97 | 23000000 | 1644428.43 | 153563.4783 | 626021.9 | 1440.622138
-244 | Aug-97 | 23000000 | 1775843.93 | 163775.2381 | 654419.1 | 1334.013626
-245 | Sep-97 | 33800000 | 1843810.94 | 170562.2727 | 689992.2 | 1888.154541
-246 | Oct-97 | 33800000 | 1936300.07 | 178334.5455 | 742806.6 | 1797.965126
-247 | Nov-97 | 33800000 | 2044192.31 | 187472 | 816598.3 | 1703.068729
-248 | Dec-97 | 33800000 | 2138773.27 | 200010.4348 | 873919.6 | 1627.755522
-249 | Jan-98 | 50250000 | 2238086.18 | 212158.9474 | 916497.8 | 2312.578508
-250 | Feb-98 | 50250000 | 2419211.32 | 223769.5 | 979423.5 | 2139.436914
-251 | Mar-98 | 50250000 | 2544132.86 | 235927.7273 | 1026264.7 | 2034.386679
-252 | Apr-98 | 50250000 | 2660776.17 | 246083.8889 | 1067141.8 | 1945.20308
-253 | May-98 | 50250000 | 2764034.18 | 252522 | 1122293.2 | 1872.534731
-254 | Jun-98 | 50250000 | 2840303.86 | 261310 | 1156812.4 | 1822.252215
-255 | Jul-98 | 50250000 | 2924099.4 | 268917.3913 | 1164316.9 | 1770.032168
-256 | Aug-98 | 50250000 | 3076696.26 | 274573.8095 | 1197048.5 | 1682.242757
-257 | Sep-98 | 67000000 | 3272986.65 | 275949.5455 | 1241648.5 | 2108.471784
-258 | Oct-98 | 67000000 | 3338049.1 | 279290.9524 | 1327138.1 | 2067.375222
-259 | Nov-98 | 67000000 | 3445106.33 | 294956.6667 | 1414695.9 | 2003.131207
-260 | Dec-98 | 67000000 | 3560918.94 | 307646.9565 | 1485639 | 1937.982896
-261 | Jan-99 | 85000000 | 3733658.06 | 322055.2353 | 1526375.7 | 2344.885327
-262 | Feb-99 | 85000000 | 3900787.08 | 341976.4 | 1588987.9 | 2244.418837
-263 | Mar-99 | 85000000 | 4113752.51 | 360859.85 | 1625981.7 | 2128.227203
-264 | Apr-99 | 85000000 | 4232569.58 | 380273.4762 | 1692653.7 | 2068.48342
-265 | May-99 | 85000000 | 4308956.39 | 395991.65 | 1784865.9 | 2031.814483
-266 | Jun-99 | 103000000 | 4409315.58 | 413491.3182 | 1820825.2 | 2406.042345
-267 | Jul-99 | 103000000 | 4495810.89 | 427617.8182 | 1852065.3 | 2359.75228
-268 | Aug-99 | 103000000 | 4774027.04 | 436062.619 | 1910730.7 | 2222.23291
-269 | Sep-99 | 103000000 | 5089043.24 | 454496.3636 | 1975747.6 | 2084.674761
-270 | Oct-99 | 103000000 | 5251315.27 | 467808 | 2085095.6 | 2020.255775
-271 | Nov-99 | 103000000 | 5347577.03 | 496886.3182 | 2215140.6 | 1983.889141
-272 | Dec-99 | 103000000 | 5530157.32 | 528373.2609 | 2321097.8 | 1918.390271
-273 | Jan-00 | 137000000 | 5769484.46 | 546501.1 | 2449440.6 | 2445.799117
-274 | Feb-00 | 137000000 | 6119014.85 | 565108 | 2561546.8 | 2306.090171
-275 | Mar-00 | 137000000 | 6446392.35 | 582169.0476 | 2660876.6 | 2188.976288
-276 | Apr-00 | 137000000 | 6624181.76 | 597278.35 | 2750928.3 | 2130.225364
-277 | May-00 | 137000000 | 6693399.85 | 619059.8182 | 2815736.3 | 2108.196181
-278 | Jun-00 | 137000000 | 6930594.2 | 618071 | 2880620.8 | 2036.044759
-279 | Jul-00 | 160000000 | 7311208.92 | 629444.6667 | 2882316.2 | 2254.073188
-280 | Aug-00 | 160000000 | 7678838.6 | 647401.4091 | 2945716.8 | 2146.157884
-281 | Sep-00 | 160000000 | 7903446.01 | 666303.9524 | 3003075.1 | 2085.166392
-282 | Oct-00 | 160000000 | 8096753.51 | 679005.3636 | 3086116.8 | 2035.383686
-283 | Nov-00 | 160000000 | 8248633.2 | 686213.5909 | 3203509.6 | 1997.906756
-284 | Dec-00 | 160000000 | 8474152.51 | 680981.3889 | 3336508.4 | 1944.737244
-285 | Jan-01 | 200000000 | 8694480.47 | 673857.6364 | 3401703.5 | 2369.319256
-286 | Feb-01 | 200000000 | 8981398.33 | 741668.9 | 3473078.7 | 2293.629482
-287 | Mar-01 | 200000000 | 9610096.21 | 970628.3889 | 3522742.4 | 2143.578956
-288 | Apr-01 | 200000000 | 11080440.93 | 1212775.65 | 3722456.4 | 1859.131792
-289 | May-01 | 200000000 | 11412854.16 | 1135234.522 | 4115306 | 1804.982322
-290 | Jun-01 | 200000000 | 11812304.06 | 1218529.524 | 4335261.4 | 1743.944272
-291 | Jul-01 | 200000000 | 12154860.87 | 1323682.636 | 4461292.7 | 1694.795212
-292 | Aug-01 | 240000000 | 12786913.64 | 1404316.818 | 4561227.8 | 1933.226476
-293 | Sep-01 | 240000000 | 13541341.54 | 1473394.2 | 4654507 | 1825.520753
-294 | Oct-01 | 240000000 | 14340280.7 | 1604006.955 | 4962753.8 | 1723.815629
-295 | Nov-01 | 240000000 | 14584065.47 | 1524867.364 | 5307284.1 | 1695.000619
-296 | Dec-01 | 240000000 | 15007003.37 | 1455691.737 | 5604133.9 | 1647.230922
-297 | Jan-02 | 320000000 | 15277129.43 | 1372475.864 | 5820671.8 | 2157.473376
-298 | Feb-02 | 320000000 | 15582672.01 | 1353222.778 | 6174952.7 | 2115.169977
-299 | Mar-02 | 320000000 | 15941073.47 | 1360257.81 | 6280844.2 | 2067.614835
-300 | Apr-02 | 320000000 | 16100484.21 | 1320908.762 | 6348308.2 | 2047.143401
-301 | May-02 | 320000000 | 16100484.21 | 1392898.043 | 6502054.5 | 2047.143401
-302 | Jun-02 | 320000000 | 16229288.08 | 1527606.05 | 6513297.5 | 2030.896231
-303 | Jul-02 | 320000000 | 16699937.43 | 1657075.348 | 6521565.1 | 1973.660089
-304 | Aug-02 | 320000000 | 17267735.31 | 1643385.19 | 6560786.2 | 1908.762175
-305 | Sep-02 | 320000000 | 17526751.34 | 1650932.286 | 6675400.8 | 1880.553867
-306 | Oct-02 | 380000000 | 18105134.13 | 1654840.409 | 6928426.7 | 2161.817732
-307 | Nov-02 | 380000000 | 18286185.47 | 1611629.476 | 7211939.3 | 2140.413596
-308 | Dec-02 | 380000000 | 18670195.37 | 1591252.4 | 7484929.2 | 2096.389418
-309 | Jan-03 | 440000000 | 19304982.01 | 1663822 | 7598667.8 | 2347.580535
-310 | Feb-03 | 440000000 | 19787606.56 | 1631060.063 | 7761927.1 | 2290.322473
-311 | Mar-03 | 440000000 | 20163571.08 | 1663371.048 | 7957827.8 | 2247.617737
-312 | Apr-03 | 440000000 | 20526515.36 | 1635044.714 | 8267518.3 | 2207.875969
-313 | May-03 | 440000000 | 21101257.79 | 1497565.714 | 8528412.5 | 2147.73927
-314 | Jun-03 | 440000000 | 20383815.03 | 1425944.333 | 8667131.9 | 2223.332577
-315 | Jul-03 | 440000000 | 19976138.73 | 1403846.391 | 8601045.1 | 2268.706711
-316 | Aug-03 | 500000000 | 20016091.01 | 1403841.048 | 8520083.2 | 2572.929948
-317 | Sep-03 | 500000000 | 20376380.64 | 1378964.409 | 8469296.9 | 2527.436099
-318 | Oct-03 | 500000000 | 20702402.73 | 1428126.091 | 8598780.1 | 2487.633956
-319 | Nov-03 | 500000000 | 20868021.96 | 1479556 | 8745169.9 | 2467.890828
-320 | Dec-03 | 500000000 | 21034966.13 | 1436009.087 | 8951058.4 | 2448.304394
-321 | Jan-04 | 500000000 | 21182210.89 | 1349900.238 | 9007594.5 | 2431.285396
-322 | Feb-04 | 500000000 | 21097482.05 | 1330214.647 | 9057767.1 | 2441.049594
-323 | Mar-04 | 550000000 | 21413944.28 | 1322204.217 | 9076979.1 | 2645.472467
-324 | Apr-04 | 550000000 | 21542427.95 | 1357882.905 | 9176044.4 | 2629.694301
-325 | May-04 | 550000000 | 22016361.36 | 1508583.3 | 9230465.7 | 2573.0864
-326 | Jun-04 | 550000000 | 21928295.92 | 1495925.636 | 9158620.8 | 2583.42008
-327 | Jul-04 | 627000000 | 21928295.92 | 1455224.136 | 9053000.2 | 2945.098891
-328 | Aug-04 | 627000000 | 22410718.43 | 1474444.238 | 9049037.8 | 2881.701459
-329 | Sep-04 | 627000000 | 22814111.36 | 1505570.045 | 9073151.1 | 2830.747995
-330 | Oct-04 | 627000000 | 23201951.25 | 1491942 | 9117562.6 | 2783.429691
-331 | Nov-04 | 627000000 | 23341162.96 | 1452394.95 | 9367679.1 | 2766.828718
-332 | Dec-04 | 627000000 | 23481209.94 | 1400063.217 | 9541516 | 2750.326758
-333 | Jan-05 | 627000000 | 23269879.05 | 1356542.105 | 9599091.3 | 2775.304498
-334 | Feb-05 | 627000000 | 23269879.05 | 1316475 | 9652204.136 | 2775.304498
-335 | Mar-05 | 627000000 | 23269879.05 | 1311252.174 | 9653890.257 | 2775.304498
-336 | Apr-05 | 627000000 | 23595657.35 | 1360038.095 | 9679182.084 | 2736.986685
-337 | May-05 | 627000000 | 23454083.41 | 1371628.571 | 9748313.077 | 2753.507731
-338 | Jun-05 | 720000000 | 23383721.16 | 1361218.182 | 9837677.53 | 3171.437065
-339 | Jul-05 | 720000000 | 23430488.6 | 1339152.381 | 9847794.262 | 3165.106851
-340 | Aug-05 | 720000000 | 23594502.02 | 1343077.273 | 9791309.182 | 3143.105116
-341 | Sep-05 | 720000000 | 23948419.55 | 1340636.364 | 9874772.21 | 3096.655286
-342 | Oct-05 | 720000000 | 24068161.65 | 1357709.524 | 9975939.517 | 3081.249041
-343 | Nov-05 | 720000000 | 24020025.33 | 1360205 | 10154668.43 | 3087.423888
-344 | Dec-05 | 720000000 | 24116105.43 | 1352204.545 | 10297145.72 | 3075.123395
-345 | Jan-06 | 780000000 | 24357266.48 | 1334344.444 | 10340141.82 | 3298.399682
-346 | Feb-06 | 780000000 | 24284194.68 | 1326535 | 10417703.42 | 3308.324656
-347 | Mar-06 | 780000000 | 24721310.19 | 1335139.13 | 10440466.07 | 3249.827755
-348 | Apr-06 | 780000000 | 25141572.46 | 1337345 | 10469130.14 | 3195.504184
-349 | May-06 | 780000000 | 25644403.91 | 1420659.091 | 10609078.25 | 3132.84724
-350 | Jun-06 | 780000000 | 26157291.99 | 1600536.364 | 10808040.62 | 3071.418862
-351 | Jul-06 | 780000000 | 26575808.66 | 1558266.667 | 10844292.23 | 3023.050061
-352 | Aug-06 | 860000000 | 27133900.64 | 1469245.455 | 10936185.87 | 3264.550909
-353 | Sep-06 | 860000000 | 27947917.66 | 1479252.381 | 10888131.4 | 3169.466902
-354 | Oct-06 | 860000000 | 28590719.77 | 1483373.684 | 11028079.51 | 3098.208115
-355 | Nov-06 | 860000000 | 28705082.65 | 1458022.727 | 11168027.62 | 3085.864656
-356 | Dec-06 | 860000000 | 28733787.73 | 1433271.429 | 11312191.03 | 3082.781875
-357 | Jan-07 | 860000000 | 29107326.97 | 1426660 | 11338325.92 | 3043.220014
-358 | Feb-07 | 950000000 | 29311078.26 | 1396940 | 11452139.14 | 3338.32823
-359 | Mar-07 | 950000000 | 29731303.29 | 1409631.818 | 11501036.67 | 3291.143985
-360 | Apr-07 | 950000000 | 29939422.42 | 1361815 | 11606419.28 | 3268.266122
-361 | May-07 | 950000000 | 29969361.84 | 1338282.609 | 11746367.39 | 3265.001121
-362 | Jun-07 | 950000000 | 29729606.95 | 1321547.619 | 11805381.65 | 3291.331775
-363 | Jul-07 | 950000000 | 29789066.16 | 1282131.818 | 11776717.58 | 3284.76225
-364 | Aug-07 | 950000000 | 30444425.61 | 1314595.455 | 11690725.37 | 3214.053083
-365 | Sep-07 | 950000000 | 30931536.42 | 1267385 | 11693254.55 | 3163.438074
-366 | Oct-07 | 950000000 | 31395509.47 | 1202366.667 | 11813812.26 | 3116.687757
-367 | Nov-07 | 950000000 | 31301322.94 | 1190463.636 | 12027949.72 | 3126.065955
-368 | Dec-07 | 950000000 | 31426528.23 | 1178626.316 | 12262320.65 | 3113.611509
-369 | Jan-08 | 1060000000 | 31929352.69 | 1176086.364 | 12289298.6 | 3419.42416
-370 | Feb-08 | 1060000000 | 32120928.8 | 1193904.762 | 12387936.72 | 3399.029981
-371 | Mar-08 | 1060000000 | 32634863.66 | 1238333.333 | 12548118.29 | 3345.50195
-372 | Apr-08 | 1060000000 | 33418100.39 | 1302971.429 | 12668676 | 3267.091747
-373 | May-08 | 1060000000 | 33919371.9 | 1253009.524 | 12881127.34 | 3218.809603
-374 | Jun-08 | 1060000000 | 34496001.22 | 1233723.81 | 13073345.23 | 3165.004526
-375 | Jul-08 | 1060000000 | 35047937.24 | 1215786.957 | 13026133.82 | 3115.161935
-376 | Aug-08 | 1060000000 | 34977841.36 | 1178328.571 | 13101166.24 | 3121.404745
-377 | Sep-08 | 1190000000 | 35922243.08 | 1235576.19 | 13069129.93 | 3412.092049
-378 | Oct-08 | 1190000000 | 36353310 | 1480365 | 13128144.19 | 3371.632459
-379 | Nov-08 | 1190000000 | 36607783.17 | 1595505 | 13469583.85 | 3348.195094
-380 | Dec-08 | 1190000000 | 36022058.64 | 1546226.316 | 13581710.95 | 3402.63729
-381 | Jan-09 | 1190000000 | 35986036.58 | 1596728.571 | 13526068.93 | 3406.043334
-382 | Feb-09 | 1190000000 | 36022022.61 | 1660335 | 13564849.73 | 3402.640694
-383 | Mar-09 | 1190000000 | 36382242.84 | 1712763.636 | 13518481.38 | 3368.951181
-384 | Apr-09 | 1190000000 | 36418625.08 | 1611895.238 | 13667703.16 | 3365.585596
-385 | May-09 | 1190000000 | 36892067.21 | 1559252.632 | 13670232.34 | 3322.394468
-386 | Jun-09 | 1190000000 | 37150311.68 | 1547218.182 | 13757910.67 | 3299.299372
-387 | Jul-09 | 1190000000 | 36295854.51 | 1520991.304 | 13773085.77 | 3376.969675
-388 | Aug-09 | 1190000000 | 36912884.04 | 1486352.381 | 13807651.27 | 3320.520821
-389 | Sep-09 | 1190000000 | 37171274.23 | 1492395 | 13766341.28 | 3297.438749
-390 | Oct-09 | 1237000000 | 37728843.34 | 1469176.19 | 13820297.18 | 3377.018449
-391 | Nov-09 | 1237000000 | 38143860.62 | 1487173.684 | 14153306.23 | 3340.275419
-392 | Dec-09 | 1237000000 | 38029429.04 | 1506743.478 | 14332878.2 | 3350.326398
-393 | Jan-10 | 1237000000 | 37926749.58 | 1473400 | 14408753.68 | 3359.396769
-394 | Feb-10 | 1237000000 | 37907786.2 | 1512830 | 14675160.92 | 3361.077308
-395 | Mar-10 | 1237000000 | 38025300.34 | 1535678.261 | 14887612.27 | 3350.690168
-396 | Apr-10 | 1237000000 | 38295279.97 | 1495047.619 | 14974447.54 | 3327.067986
-397 | May-10 | 1237000000 | 38134439.8 | 1542210 | 15063811.99 | 3341.100608
-398 | Jun-10 | 1237000000 | 38145880.13 | 1577863.636 | 15009856.1 | 3340.098579
-399 | Jul-10 | 1237000000 | 38378570 | 1543731.818 | 14925550.01 | 3319.847509
-400 | Aug-10 | 1237000000 | 38758517.84 | 1508876.19 | 14853889.83 | 3287.303207
-401 | Sep-10 | 1237000000 | 39010448.21 | 1496105 | 14913747.15 | 3266.073728
-402 | Oct-10 | 1237000000 | 39400552.69 | 1425300 | 15096691.37 | 3233.736364
-403 | Nov-10 | 1237000000 | 39372972.3 | 1436422.222 | 15373215.34 | 3236.001565
-404 | Dec-10 | 1237000000 | 39270602.57 | 1520443.478 | 15377430.64 | 3244.437102
-405 | Jan-11 | 1300000000 | 39816463.95 | 1561309.524 | 15331062.29 | 3362.930474
-406 | Feb-11 | 1300000000 | 40095179.2 | 1590470 | 15394291.86 | 3339.553599
-407 | Mar-11 | 1300000000 | 40792835.31 | 1582265.217 | 15506418.96 | 3282.439158
-408 | Apr-11 | 1300000000 | 41172208.68 | 1522938.095 | 15571334.65 | 3252.193756
-409 | May-11 | 1300000000 | 41806260.7 | 1571704.762 | 15706224.39 | 3202.869564
-410 | Jun-11 | 1300000000 | 41601410.02 | 1601700 | 16086444.85 | 3218.640905
-411 | Jul-11 | 1300000000 | 42021584.26 | 1654657.143 | 15856289.23 | 3186.457683
-412 | Aug-11 | 1300000000 | 42992282.86 | 1752647.619 | 15791373.54 | 3114.512445
-413 | Sep-11 | 1300000000 | 43344819.58 | 1795142.857 | 15906029.82 | 3089.181159
-414 | Oct-11 | 1300000000 | 43934309.12 | 1835895.238 | 16025744.47 | 3047.732004
-415 | Nov-11 | 1300000000 | 44725126.69 | 1812463.158 | 16550128.34 | 2993.842833
-416 | Dec-11 | 1300000000 | 45042675.09 | 1867822.727 | 16835925.99 | 2972.736405
-417 | Jan-12 | 1300000000 | 44727376.36 | 1847813.636 | 16932877.99 | 2993.692251
-418 | Feb-12 | 1300000000 | 44611085.18 | 1759533.333 | 17028143.87 | 3001.496141
-419 | Mar-12 | 1300000000 | 45025968.27 | 1787881.818 | 17124252.81 | 2973.839434
-420 | Apr-12 | 1300000000 | 45863451.28 | 1788420 | 17195069.93 | 2919.536063
-421 | May-12 | 1300000000 | 45800528.87 | 1805627.273 | 17455575.74 | 2923.547027
-422 | Jun-12 | 1300000000 | 45365423.84 | 1824833.333 | 17418481.06 | 2951.587105
-423 | Jul-12 | 1300000000 | 44911769.6 | 1813590.909 | 17262514.79 | 2981.401116
-424 | Aug-12 | 1300000000 | 45414781.42 | 1794440 | 17222890.93 | 2948.379268
-425 | Sep-12 | 1300000000 | 46195915.66 | 1804275 | 17318999.87 | 2898.524644
-426 | Oct-12 | 1300000000 | 46625537.68 | 1802780 | 17497728.78 | 2871.816748
-427 | Nov-12 | 1300000000 | 46662838.11 | 1794050 | 17840854.57 | 2869.521131
-428 | Dec-12 | 1300000000 | 46658171.82 | 1787676.19 | 17908299.44 | 2869.808112
-429 | Jan-13 | 1415000000 | 47124753.54 | 1772368.182 | 17976587.37 | 3092.74827
-430 | Feb-13 | 1415000000 | 46870279.87 | 1776035 | 18272501.74 | 3109.539785
-431 | Mar-13 | 1415000000 | 46964020.43 | 1810457.143 | 18327300.7 | 3103.333119
-432 | Apr-13 | 1415000000 | 47358518.21 | 1799690.476 | 18448701.47 | 3077.482267
-433 | May-13 | 1415000000 | 47495857.91 | 1826050 | 18526263.07 | 3068.583376
-434 | Jun-13 | 1415000000 | 48194047.02 | 1897915 | 18553241.02 | 3024.128684
-435 | Jul-13 | 1415000000 | 48150672.38 | 1933965.217 | 18694875.25 | 3026.852852
-436 | Aug-13 | 1415000000 | 4860328.7 | 1958221.053 | 18753046.45 | 2998.665397
-437 | Sep-13 | 1415000000 | 49594795.79 | 2020785.714 | 18733656.05 | 2938.715599
-438 | Oct-13 | 1415000000 | 50333758.24 | 1993883.333 | 18876976.4 | 2895.571582
-439 | Nov-13 | 1415000000 | 50519993.15 | 2025400 | 19216729.94 | 2884.897462
-440 | Dec-13 | 1415000000 | 51419249.03 | 2061531.818 | 19218416.06 | 2834.444352
-441 | Jan-14 | 1560000000 | 52493911.33 | 2220845.455 | 19306937.46 | 3060.926418
-442 | Feb-14 | 1560000000 | 53696021.9 | 2216745 | 19688844.04 | 2992.400448
-443 | Mar-14 | 1560000000 | 54002089.23 | 2221785.714 | 19773150.13 | 2975.440437
-444 | Apr-14 | 1560000000 | 54185696.33 | 2131295.238 | 19995718.2 | 2965.35822
-445 | May-14 | 1560000000 | 53763047.9 | 2094565 | 20264654.63 | 2988.669844
-446 | Jun-14 | 1560000000 | 53929713.35 | 2119538.095 | 20344745.41 | 2979.4336
-447 | Jul-14 | 1560000000 | 54064537.63 | 2122490 | 20407974.98 | 2972.003591
-448 | Aug-14 | 1560000000 | 54383518.4 | 2162161.905 | 20500711.67 | 2954.571619
-449 | Sep-14 | 1560000000 | 54416148.51 | 2207559.091 | 20520102.08 | 2952.799939
-450 | Oct-14 | 1560000000 | 55368431.11 | 2262385 | 20548766.15 | 2902.014682
-451 | Nov-14 | 1675000000 | 54991925.78 | 2237600 | 20939103.34 | 3137.278747
-452 | Dec-14 | 1675000000 | 54749961.31 | 2291782.609 | 20977041.08 | 3151.143779
-453 | Jan-15 | 1675000000 | 54268161.65 | 2332538.095 | 20884304.38 | 3179.120036
-454 | Feb-15 | 1675000000 | 53573529.18 | 2459640 | 21114460 | 3220.340393
-455 | Mar-15 | 1675000000 | 54521780.65 | 2588500 | 21265367.9 | 3164.331721
-456 | Apr-15 | 1675000000 | 55345059.53 | 2652928.571 | 21517443.11 | 3117.261079
-457 | May-15 | 1675000000 | 56241649.5 | 2650910.526 | 21868156.44 | 3067.566502
-458 | Jun-15 | 1675000000 | 56489112.76 | 2706018.182 | 21991243.33 | 3054.128337
-459 | Jul-15 | 1675000000 | 55788647.76 | 2699454.545 | 21878273.17 | 3092.475027
-460 | Aug-15 | 1675000000 | 56234956.94 | 2850680.952 | 21897663.57 | 3067.931575
-461 | Sep-15 | 1730000000 | 57910758.66 | 3008120 | 21985341.9 | 3076.975749
-462 | Oct-15 | 1730000000 | 58791002.19 | 2934857.143 | 22181775.09 | 3030.905978
-463 | Nov-15 | 1730000000 | 58238366.77 | 2876471.429 | 22526587 | 3059.666846
-464 | Dec-15 | 1730000000 | 59001289.37 | 2922478.261 | 22676651.84 | 3020.103491
-465 | Jan-16 | 1730000000 | 59278595.43 | 3012365 | 22723863.25 | 3005.975407
-466 | Feb-16 | 1730000000 | 59177821.82 | 2945957.143 | 23136963.08 | 3011.094267
-467 | Mar-16 | 1730000000 | 59053548.39 | 2896943.478 | 23131904.72 | 3017.430872
-468 | Apr-16 | 1730000000 | 59638178.52 | 2839847.619 | 23122631.05 | 2987.851145
-469 | May-16 | 1730000000 | 60091428.68 | 2931857.143 | 23303889.14 | 2965.314753
-470 | Jun-16 | 1730000000 | 60367849.25 | 2922236.364 | 23438778.88 | 2951.736764
-471 | Jul-16 | 1834000000 | 60899086.33 | 2962877.778 | 23549219.86 | 3101.885617
-472 | Aug-16 | 1834000000 | 61355829.47 | 2968200 | 23823214.65 | 3078.794658
-473 | Sep-16 | 1834000000 | 61723964.45 | 2965422.222 | 23754083.65 | 3060.432065
-474 | Oct-16 | 1834000000 | 62446134.83 | 3073490.476 | 23797079.76 | 3025.039108
-475 | Nov-16 | 1834000000 | 63339114.56 | 3273322.727 | 24139362.48 | 2982.390918
-476 | Dec-16 | 1834000000 | 65011267.19 | 3495222.727 | 24264135.49 | 2905.680941
-477 | Jan-17 | 1834000000 | 66675555.63 | 3741613.636 | 24662903.29 | 2833.152243
-478 | Feb-17 | 2010700000 | 67609013.4 | 3678985 | 25269907.14 | 3063.232099
-479 | Mar-17 | 2020000000 | 68007906.58 | 3672547.826 | 25474770.93 | 3059.350162
-480 | Apr-17 | 2020000000 | 69266052.86 | 3660400 | 25733590.63 | 3003.780227
-481 | May-17 | 2020000000 | 69536190.46 | 3570271.429 | 26069971.92 | 2992.110995
-482 | Jun-17 | 2020000000 | 70009036.56 | 3525340 | 26186314.33 | 2971.90206
-483 | Jul-17 | 2170000000 | 71059172.11 | 3566280.952 | 26116340.27 | 3145.406756
-484 | Aug-17 | 2170000000 | 71357620.63 | 3518800 | 26155121.07 | 3132.2513
-485 | Sep-17 | 2170000000 | 71721544.49 | 3474294.737 | 26290853.88 | 3116.357875
-486 | Oct-17 | 2170000000 | 72381382.7 | 3668872.727 | 26461995.24 | 3087.948747
-487 | Nov-17 | 2170000000 | 73329578.82 | 3886036.364 | 27011670.94 | 3048.019689
-488 | Dec-17 | 2170000000 | 74568848.7 | 3854623.81 | 27414654.04 | 2997.364233
-489 | Jan-18 | 2170000000 | 74404797.23 | 3779122.727 | 27602656.62 | 3003.972974
-490 | Feb-18 | 2170000000 | 75602714.47 | 3784830 | 27884238.96 | 2956.375331
-491 | Mar-18 | 2365000000 | 76260458.08 | 3887854.545 | 28088259.7 | 3194.250417
-492 | Apr-18 | 2365000000 | 78357620.68 | 4061345 | 28367312.85 | 3108.75953
-493 | May-18 | 2365000000 | 81217673.83 | 4422081.818 | 28898441.21 | 2999.285605
-494 | Jun-18 | 2365000000 | 83605473.44 | 4636550 | 29367183.07 | 2913.625029
-495 | Jul-18 | 2365000000 | 85494957.14 | 4756554.545 | 30134368.48 | 2849.232378
-496 | Aug-18 | 2620000000 | 92693632.54 | 5740522.222 | 30300451.47 | 2911.311086
-497 | Sep-18 | 2620000000 | 98440637.75 | 6378340 | 30995976.71 | 2741.347539
-498 | Oct-18 | 2620000000 | 99995999.83 | 5869927.273 | 32950191.85 | 2698.707953
-499 | Nov-18 | 2620000000 | 98396063.83 | 5383172.727 | 33829504.36 | 2742.589383
-500 | Dec-18 | 2620000000 | 96929962.48 | 5315690.476 | 33341372.11 | 2784.072057
-501 | Jan-19 | 2620000000 | 97443691.28 | 5379072.727 | 33206482.36 | 2769.394267
-502 | Feb-19 | 3150000000 | 97297525.75 | 5271530 | 33559724.88 | 3334.61717
-503 | Mar-19 | 3150000000 | 98591582.84 | 5451742.857 | 33613680.77 | 3290.84888
-504 | Apr-19 | 3150000000 | 102485950.4 | 5746104.762 | 33959335.74 | 3165.799788
-505 | May-19 | 3150000000 | 102967634.3 | 6060359.091 | 34534303.27 | 3150.990136
-506 | Jun-19 | 3150000000 | 104275323.3 | 5822400 | 34862253.95 | 3111.47441
-507 | Jul-19 | 3150000000 | 105391069.2 | 5682395.455 | 34871527.62 | 3078.534097
-508 | Aug-19 | 3150000000 | 105791555.3 | 5634905.556 | 35344484.78 | 3066.879952
-509 | Sep-19 | 3400000000 | 107780436.6 | 5723090.476 | 35647986.7 | 3249.198194
-510 | Oct-19 | 3400000000 | 107327758.7 | 5794959.091 | 36002072.28 | 3262.902387
-511 | Nov-19 | 3400000000 | 106823318.3 | 5741547.619 | 36722889.34 | 3278.310444
-512 | Dec-19 | 3400000000 | 108244068.4 | 5848150 | 36862837.44 | 3235.281205
-513 | Jan-20 | 3400000000 | 110084217.5 | 5928827.273 | 37136832.23 | 3181.200793
-514 | Feb-20 | 3820000000 | 110766739.7 | 6055370 | 37638453.47 | 3552.149328
-515 | Mar-20 | 3820000000 | 111287343.4 | 6325804.545 | 37770814.03 | 3535.532325
-516 | Apr-20 | 3820000000 | 111031382.5 | 6831252.381 | 37986637.61 | 3543.682796
-517 | May-20 | 3820000000 | 111864117.8 | 6964488.235 | 38311216.06 | 3517.303026
-518 | Jun-20 | 3820000000 | 112993945.4 | 6821090.909 | 38833070.75 | 3482.133477
-519 | Jul-20 | 3820000000 | 115231225.6 | 6863452.381 | 39273148.53 | 3414.525863
-520 | Aug-20 | 3820000000 | 117858497.5 | 7265250 | 39502461.1 | 3338.410113
-521 | Sep-20 | 3820000000 | 119838520.3 | 7521322.727 | 39843900.76 | 3283.251487
-522 | Oct-20 | 3820000000 | 121084840.9 | 7888071.429 | 40231708.77 | 3249.457133
-523 | Nov-20 | 3820000000 | 124002985.5 | 8017761.905 | 41089101.69 | 3172.988121
-524 | Dec-20 | 3820000000 | 124511397.8 | 7734969.565 | 42033329.89 | 3160.031989
-525 | Jan-21 | 3820000000 | 125109052.5 | 7407285 | 42558556.83 | 3144.936295
-526 | Feb-21 | 4400000000 | 125084030.7 | 7085125 | 43274315.52 | 3623.164344
-527 | Mar-21 | 4400000000 | 126822698.7 | 7641969.565 | 43667181.9 | 3573.492795
-528 | Apr-21 | 4400000000 | 129283059.1 | 8169719.048 | 44136766.81 | 3505.486358
-529 | May-21 | 4400000000 | 131377444.6 | 8357272.222 | 44877817.34 | 3449.602794
-530 | Jun-21 | 4400000000 | 135502696.4 | 8612154.545 | 45276585.14 | 3344.582891
-531 | Jul-21 | 4400000000 | 138530734.6 | 8628464.706 | 46155897.65 | 3271.476191
-532 | Aug-21 | 4400000000 | 142047738.5 | 8490961.905 | 46988841.81 | 3190.4767
-533 | Sep-21 | 4970000000 | 145000170.6 | 8527204.545 | 47514911.8 | 3530.409639
-534 | Oct-21 | 4970000000 | 149683676.1 | 9156400 | 48110112.79 | 3419.945403
-535 | Nov-21 | 4970000000 | 157946215.1 | 10542213.64 | 49261733.97 | 3241.039994
-536 | Dec-21 | 4970000000 | 181890861.3 | 13552860.87 | 50991694.92 | 2814.379988
-537 | Jan-22 | 7000000000 | 191861414.4 | 13543614.29 | 57914067.89 | 3757.920801
-538 | Feb-22 | 7000000000 | 205506570.7 | 13645665 | 64344936.36 | 3508.403637
-539 | Mar-22 | 7000000000 | 232330522 | 14591843.48 | 67438969.83 | 3103.337408
-540 | Apr-22 | 7000000000 | 244104118.8 | 14710023.81 | 71123988.99 | 2953.657659
-541 | May-22 | 7000000000 | 260293905.4 | 15652055.56 | 76279306.34 | 2769.945761
-542 | Jun-22 | 7000000000 | 285128521.7 | 16995272.73 | 78553041.56 | 2528.684243
-543 | Jul-22 | 9885000000 | 299982024.5 | 17418738.89 | 82442924.51 | 3394.053366
-544 | Aug-22 | 9885000000 | 309910551.8 | 18027377.27 | 84392924.35 | 3285.318922
-545 | Sep-22 | 9885000000 | 319468706.4 | 18314400 | 85625479.37 | 3187.02577
-546 | Oct-22 | 9885000000 | 330382387.1 | 18598066.67 | 88259201.6 | 3081.747211
-547 | Nov-22 | 9885000000 | 338573192.2 | 18624381.82 | 91387800.56 | 3007.193196
-548 | Dec-22 | 9885000000 | 353792003.1 | 18670545.45 | 94023208.91 | 2877.834974
-549 | Jan-23 | 13563000000 | 363059656.8 | 18791372.73 | 95135206.23 | 3847.82218
-550 | Feb-23 | 13563000000 | 379940045.1 | 18857210 | 101460692.1 | 3676.866964
-551 | Mar-23 | 13563000000 | 388638695.7 | 19003478.26 | 104651677.6 | 3594.570009
-552 | Apr-23 | 13563000000 | 409229029.9 | 19337031.58 | 107047656.6 | 3413.709434
-553 | May-23 | 13563000000 | 424041258.3 | 19719514.29 | 109601288 | 3294.464802
-554 | Jun-23 | 13563000000 | 472557930.4 | 23106042.11 | 109648499.5 | 2956.228031
-555 | Jul-23 | 18103000000 | 519349383.3 | 26470338.1 | 113947266.9 | 3590.278645
-556 | Aug-23 | 18103000000 | 561648314.2 | 26999127.27 | 124759522.9 | 3319.887112
-557 | Sep-23 | 18103000000 | 580000176.8 | 26989447.62 | 136096162.7 | 3214.842123
-558 | Oct-23 | 18103000000 | 591136118.2 | 27846113.64 | 142564968.9 | 3154.280279
-559 | Nov-23 | 18103000000 | 617291415.1 | 28637081.82 | 147460623.5 | 3020.630053
-560 | Dec-23 | 18103000000 | 650872434.8 | 29074857.14 | 152298949.9 | 2864.784096
-561 | Jan-24 | 27587000000 | 675842503.6 | 30053750 | 156757055.9 | 4204.32421
-562 | Feb-24 | 27587000000 | 706877192 | 30759447.62 | 167264966.9 | 4019.737844
-563 | Mar-24 | 27587000000 | 755708177.3 | 31986742.86 | 174840712 | 3759.997689
-564 | Apr-24 | 27587000000 | 800449103 | 32329466.67 | 180370348.4 | 3549.833449
-565 | May-24 | 34070000000 | 828453740.2 | 32247881.82 | 186105691.7 | 4235.855099
-566 | Jun-24 | 34070000000 | 865563739.8 | 32521235.29 | 192373849.4 | 4054.24793
-567 | Jul-24 | 34070000000 | 895944190.9 | 32894495.45 | 195530269.3 | 3916.772982
-568 | Aug-24 | 34070000000 | 925333028.4 | 33621247.62 | 201837207.9 | 3792.375169
-569 | Sep-24 | 40436000000 | 948697241.4 | 34030466.67 | 206831500.6 | 4390.133984
-570 | Oct-24 | 40436000000 | 979233797.2 | 34232581.82 | 212970670 | 4253.231467
-571 | Nov-24 | 40436000000 | 986871820.8 | 34426619.05 | 219103938 | 4220.313026
-572 | Dec-24 | 40436000000 | 997722021.5 | 34970000 | 224020669.1 | 4174.417233
-573 | Jan-25 | 43469000000 | 1017825521 | 35520000 | 226323911.4 | 4398.894415
-574 | Feb-25 | 43469000000 | 1039769053 | 36160000 | 237713664.1 | 4306.059107
-575 | Mar-25 | 43469000000 | 1084255843 | 37040000 | 243117684.4 | 4129.382404
-576 | Apr-25 | 43469000000 | 1128249265 | 38090000 | 249098358.3 | 3968.366866
-577 | May-25 | 43469000000 | 1158807201 | 38760000 | 256562819.5 | 3863.720381
-578 | Jun-25 | 43469000000 | 1175225167 | 39410000 | 260483895.7 | 3809.743976
-579 | Jul-25 | 51200000000 | 1212464428 | 40180000 | 264061003 | 4349.488429
-580 | Aug-25 | 51200000000 | 1253022943 | 40800000 | 269497902.7 | 4208.701867
-581 | Sep-25 | 51200000000 | 1320529083 | 41290000 | 274982856.9 | 3993.550818
-582 | Oct-25 | 51200000000 | 1334940171 | 41810000 | 283877149.3 | 3950.439214
-583 | Nov-25 | 51200000000 | 1345789281 | 42260000 | 291116513.1 | 3918.592661
-584 | Dec-25 | 51200000000 | 1391352094 | 42660000 | 293634736 | 3790.269927
-585 | Jan-26 | 60618000000 | 1418826819 | 43190000 | 296240637.2 | 4400.575121
-586 | Feb-26 | 60618000000 | 1457962230 | 43660000 | 310569300.1 | 4282.452502
-587 | Mar-26 | 60618000000 | 1489736792 | 44150000 | 319762151.4 | 4191.112171
-588 | Apr-26 | 60618000000 | 1558626311 | 44730000 | 333128209.3 | 4005.869756
-589 | May-26 | 60618000000 | 1590804560 | 45400000 | 338824701.7 | 3924.840396
-590 | Jun-26 | 60618000000 | 1627176923 | 46220000 | 342179066.2 | 3837.108253
-</script>
+<div class="cards">
+  <div class="card"><div class="k">Nominal değişim</div><div class="v mono" id="c-nom">–</div><div class="sub" id="c-nom-sub"></div></div>
+  <div class="card"><div class="k">Kümülatif TÜFE</div><div class="v mono" id="c-cpi">–</div><div class="sub" id="c-cpi-sub"></div></div>
+  <div class="card hero" id="c-real-card"><div class="k">Reel değişim</div><div class="v mono" id="c-real">–</div><div class="sub" id="c-real-sub"></div></div>
+</div>
+
+<div class="verdict" id="verdict"><span class="tag" id="v-tag">—</span><span id="v-text"></span></div>
+
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>Satın alma gücü endeksi</h2>
+      <p>Seçilen başlangıç ayı = 100. Çizgi enflasyona göre düzeltilmiş asgari ücrettir; büyük noktalar ücretin resmî olarak artırıldığı ayları işaretler.</p>
+    </div>
+  </div>
+  <div class="chart-wrap"><canvas id="realChart"></canvas></div>
+  <div class="legend">
+    <span><i class="swatch" style="background:var(--gain)"></i> Başlangıcın üstünde (kazanç)</span>
+    <span><i class="swatch" style="background:var(--loss)"></i> Başlangıcın altında (erime)</span>
+    <span><i class="swatch dot" style="background:var(--ink)"></i> Ücret ayarlaması</span>
+    <span><i class="swatch" style="background:var(--base);height:1px;border-top:1px dashed var(--base)"></i> 100 referans</span>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>Nominal ücret ve fiyat düzeyi</h2>
+      <p>İki eğri neredeyse üst üste yükselir: ücret artışlarının çoğu fiyat artışını kovalamaktan ibarettir. Ölçek farkı büyük olduğu için logaritmik görünüm önerilir.</p>
+    </div>
+    <div class="toggles">
+      <button class="toggle on" id="tg-log">Log ölçek</button>
+    </div>
+  </div>
+  <div class="chart-wrap"><canvas id="nomChart"></canvas></div>
+  <div class="legend">
+    <span><i class="swatch" style="background:var(--nominal)"></i> Asgari ücret (₺, yeni)</span>
+    <span><i class="swatch" style="background:var(--cpi)"></i> TÜFE endeksi</span>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <div><h2>Dönemdeki ücret ayarlamaları</h2>
+      <p>Seçilen aralıkta yürürlüğe giren her asgari ücret kararı — ve o kararın reel değeri başlangıca göre nerede duruyordu.</p></div>
+  </div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Yürürlük</th><th>Asgari ücret (₺)</th><th>Bir önceki karara göre</th><th>Reel değer (başl.=100)</th></tr></thead>
+      <tbody id="adjBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel" id="gov-panel">
+  <div class="panel-head">
+    <div><h2>Hükümet ve parti dönemleri: reel asgari ücret karnesi</h2>
+      <p>KKTC'nin kuruluşundan bugüne her hükümetin görev süresi boyunca reel asgari ücretin nasıl değiştiği, iktidar partisine göre renklendirilmiş. Aynı başbakanın ardışık kabineleri tek dönem sayıldı. Bir döneme tıklayın: yukarıdaki grafikler o döneme odaklanır.</p></div>
+    <div class="toggles">
+      <button class="toggle on" id="tg-total" data-mode="total">Toplam</button>
+      <button class="toggle" id="tg-annual" data-mode="annual">Yıllık</button>
+    </div>
+  </div>
+  <div class="govlegend">
+    <span><i style="background:var(--ctp)"></i> CTP</span>
+    <span><i style="background:var(--dp)"></i> DP</span>
+    <span><i style="background:var(--ubp)"></i> UBP</span>
+    <span style="color:var(--muted)">· çubuk yönü: sağ = reel artış, sol = erime</span>
+  </div>
+  <div class="partycards" id="partyCards"></div>
+  <div id="govList" class="govlist"></div>
+  <p class="govnote" id="govNote"></p>
+</div>
+
+<details>
+  <summary>Metodoloji ve kaynaklar</summary>
+  <div class="body">
+    <p><strong>Reel hesap.</strong> Reel değişim, nominal ücret değişimi ile kümülatif enflasyonun <em>çarpımsal</em> oranıdır — asla farkı değil: <code>R = (1+N)/(1+E) − 1</code>. Burada <code>N</code> nominal ücret oranı, <code>E</code> ise başlangıç ve bitiş ayları arasındaki TÜFE endeksi oranından gelen kümülatif enflasyondur.</p>
+    <p><strong>Satın alma gücü endeksi.</strong> Grafikteki çizgi, her ay için <code>ücret ÷ TÜFE</code> reel değerinin, seçtiğiniz başlangıç ayına oranlanıp 100'e çekilmiş halidir. 120 = başlangıca göre %20 daha fazla mal/hizmet; 90 = %10 erime.</p>
+    <p><strong>Zamanlama.</strong> Her ay, o ayda yürürlükteki ücret ile o ay ölçülen TÜFE endeksi eşleştirilir. Ücret ayarlamaları ilgili ayın başından geçerli varsayılır.</p>
+    <p><strong>Para birimi.</strong> Kaynak seri, 2005 öncesi eski TL cinsinden tutulmuştur; görünen ₺ tutarları okunabilirlik için 1.000.000'a bölünerek güncel TL'ye çevrilmiştir (Ocak 2015 ≈ 1.675 ₺). Reel hesaplar bu dönüşümden etkilenmez.</p>
+    <p><strong>Hükümet dönemleri.</strong> Her hükümetin görev süresi, göreve geldiği aydan bir sonraki hükümetin göreve geldiği aya kadar sayılır; reel değişim bu iki ay arasındaki <code>ücret ÷ TÜFE</code> oranından hesaplanır. Aynı başbakanın ardışık kabineleri ve kısa "değişiklik" tadilatları tek dönem olarak birleştirilmiştir. Bu bir "kimin döneminde" ölçümüdür — nedensellik iddiası değil; asgari ücret ve enflasyon büyük ölçüde dış etkenlere (özellikle TL) bağlıdır. Mevcut Üstel dönemi son veri ayına (Haziran 2026) kadar hesaplanır. Hükümet tarihleri: KKTC Başbakanlık (Eski Hükümetler); Üstel hükümeti 12 Mayıs 2022.</p>
+    <p><strong>Partiler.</strong> Her dönem, hükümeti kuran/yöneten partiye göre etiketlenmiştir: <strong style="color:var(--ctp)">CTP</strong> (Talat, Soyer, Siber, Yorgancıoğlu, Kalyoncu, Erhürman), <strong style="color:var(--dp)">DP</strong> (Atun), <strong style="color:var(--ubp)">UBP</strong> (Konuk, Eroğlu dönemleri, Küçük, Özgürgün, Tatar, Saner, Sucuoğlu, Üstel). Koalisyonlarda lider parti esas alınmıştır. Parti kartlarındaki "bileşik reel", o partinin tüm dönemlerindeki reel değişimlerin çarpımıdır; "yıllık" ise toplam iktidar ayına göre yıllıklandırılmış halidir. DP tek bir hükümetle (1994–96) temsil edildiğinden istatistiksel olarak temsili değildir.</p>
+    <p><strong>Not.</strong> Veriler uygulamaya gömülüdür ve resmî kaynaklardan yeni ay/karar geldikçe elle güncellenir; canlı bağlantı yoktur.</p>
+  </div>
+</details>
+
+<footer>
+  KKTC reel asgari ücret aracı · veri: Çalışma Dairesi &amp; İstatistik Kurumu · hesaplar client-side, doğrulanabilir.
+</footer>
 
 <script>
-    // 1. Parse Raw Data
-    const rawData = document.getElementById('rawData').textContent.trim().split('\n');
-    rawData.shift(); // remove header
+const RAW = [["1983-11", 24270, 1337.32, 1869.2684], ["1983-12", 24270, 1389.56, 1798.9939], ["1984-01", 24270, 1520.53, 1644.0386], ["1984-02", 26280, 1545.24, 1751.7279], ["1984-03", 30300, 1572.36, 1984.8508], ["1984-04", 30300, 1621.65, 1924.5213], ["1984-05", 30300, 1705.66, 1829.7316], ["1984-06", 30300, 1784.3, 1749.0893], ["1984-07", 30300, 1816.59, 1717.9991], ["1984-08", 30300, 1864.07, 1674.2397], ["1984-09", 30300, 1926.95, 1619.6061], ["1984-10", 30300, 2047.55, 1524.2119], ["1984-11", 30300, 2201.96, 1417.3282], ["1984-12", 30300, 2372.29, 1315.5643], ["1985-01", 46000, 2375.26, 1994.729], ["1985-02", 46000, 2432.14, 1948.0786], ["1985-03", 46000, 2512.42, 1885.8312], ["1985-04", 46000, 2583.12, 1834.216], ["1985-05", 46000, 2662.89, 1779.2699], ["1985-06", 46000, 2694.01, 1758.7166], ["1985-07", 46000, 2757.85, 1718.005], ["1985-08", 46000, 3369.4, 1406.1851], ["1985-09", 46000, 3504.47, 1351.9876], ["1985-10", 46000, 3610.83, 1312.1637], ["1985-11", 46000, 3505.57, 1351.5634], ["1985-12", 46000, 3393.22, 1396.3138], ["1986-01", 75000, 3633.98, 2125.7684], ["1986-02", 75000, 3784.71, 2041.1075], ["1986-03", 75000, 4038.3, 1912.9337], ["1986-04", 75000, 4042.96, 1910.7288], ["1986-05", 75000, 4095.18, 1886.364], ["1986-06", 75000, 4108.11, 1880.4268], ["1986-07", 75000, 4470.73, 1727.9057], ["1986-08", 75000, 4630.85, 1668.1603], ["1986-09", 75000, 4637.71, 1665.6928], ["1986-10", 75000, 4710.14, 1640.0786], ["1986-11", 75000, 4800.7, 1609.1403], ["1986-12", 75000, 5024.91, 1537.341], ["1987-01", 90000, 5184.71, 1787.9496], ["1987-02", 90000, 5247.74, 1766.4747], ["1987-03", 90000, 5479.47, 1691.7695], ["1987-04", 90000, 5527.37, 1677.1086], ["1987-05", 90000, 5595.38, 1656.7239], ["1987-06", 90000, 5885.01, 1575.1885], ["1987-07", 90000, 5996.22, 1545.974], ["1987-08", 90000, 6018.46, 1540.2611], ["1987-09", 90000, 6252.57, 1482.5904], ["1987-10", 90000, 6760.73, 1371.1537], ["1987-11", 90000, 6954.49, 1332.9518], ["1987-12", 90000, 7185.97, 1290.0137], ["1988-01", 121000, 7766.59, 1604.694], ["1988-02", 121000, 8413.66, 1481.2816], ["1988-03", 121000, 8918.5, 1397.4323], ["1988-04", 121000, 9096.0, 1370.1627], ["1988-05", 121000, 9236.12, 1349.3761], ["1988-06", 121000, 9445.95, 1319.4014], ["1988-07", 121000, 9804.53, 1271.1471], ["1988-08", 121000, 10400.25, 1198.3366], ["1988-09", 121000, 10643.13, 1170.9901], ["1988-10", 121000, 11033.33, 1129.5774], ["1988-11", 121000, 11343.77, 1098.6647], ["1988-12", 121000, 11682.23, 1066.834], ["1989-01", 205001, 12349.08, 1709.8523], ["1989-02", 205001, 13326.37, 1584.4602], ["1989-03", 205001, 13605.9, 1551.9078], ["1989-04", 205001, 14110.36, 1496.4255], ["1989-05", 205001, 14496.96, 1456.5194], ["1989-06", 205001, 14622.72, 1443.9928], ["1989-07", 205001, 15515.93, 1360.8661], ["1989-08", 205001, 16405.56, 1287.0699], ["1989-09", 205001, 16557.19, 1275.283], ["1989-10", 205001, 16818.75, 1255.4502], ["1989-11", 205001, 17284.52, 1221.6193], ["1989-12", 205001, 17734.96, 1190.5921], ["1990-01", 340500, 18876.82, 1857.9136], ["1990-02", 340500, 20730.08, 1691.8169], ["1990-03", 340500, 21427.83, 1636.7266], ["1990-04", 340500, 22172.3, 1581.7709], ["1990-05", 340500, 22754.36, 1541.309], ["1990-06", 340500, 23449.24, 1495.6348], ["1990-07", 340500, 24019.81, 1460.1073], ["1990-08", 340500, 26778.51, 1309.6883], ["1990-09", 340500, 28054.73, 1250.1101], ["1990-10", 340500, 28726.62, 1220.8711], ["1990-11", 340500, 29374.07, 1193.9612], ["1990-12", 340500, 30045.24, 1167.2897], ["1991-01", 520000, 31045.53, 1725.2081], ["1991-02", 520000, 31976.11, 1675.0005], ["1991-03", 520000, 33253.77, 1610.6444], ["1991-04", 520000, 34614.8, 1547.315], ["1991-05", 520000, 35448.36, 1510.9303], ["1991-06", 520000, 37201.74, 1439.7176], ["1991-07", 520000, 38092.08, 1406.0666], ["1991-08", 520000, 38809.96, 1380.0581], ["1991-09", 520000, 40518.06, 1321.8797], ["1991-10", 520000, 41782.07, 1281.8896], ["1991-11", 520000, 42818.3, 1250.867], ["1991-12", 520000, 43965.89, 1218.2171], ["1992-01", 806000, 47227.6, 1757.8281], ["1992-02", 806000, 52002.68, 1596.4177], ["1992-03", 806000, 53765.4, 1544.0785], ["1992-04", 806000, 55197.55, 1504.016], ["1992-05", 806000, 56330.78, 1473.7591], ["1992-06", 806000, 57373.47, 1446.9754], ["1992-07", 806000, 59186.48, 1402.6514], ["1992-08", 806000, 61136.75, 1357.9067], ["1992-09", 806000, 63400.34, 1309.4252], ["1992-10", 806000, 66012.44, 1257.6114], ["1992-11", 806000, 68550.52, 1211.0484], ["1992-12", 806000, 71827.32, 1155.7998], ["1993-01", 1373000, 75368.56, 1876.366], ["1993-02", 1373000, 80533.11, 1756.0355], ["1993-03", 1373000, 84656.42, 1670.5053], ["1993-04", 1373000, 86552.8, 1633.9044], ["1993-05", 1373000, 87877.17, 1609.2803], ["1993-06", 1373000, 90030.81, 1570.7845], ["1993-07", 1373000, 94471.01, 1496.9566], ["1993-08", 1373000, 98978.76, 1428.7813], ["1993-09", 1373000, 100890.96, 1401.7014], ["1993-10", 1373000, 103441.97, 1367.1337], ["1993-11", 1373000, 108365.78, 1305.0153], ["1993-12", 1373000, 115756.55, 1221.6933], ["1994-01", 3000000, 121335.73, 2546.653], ["1994-02", 3000000, 132390.63, 2334.002], ["1994-03", 3000000, 161586.49, 1912.2886], ["1994-04", 3000000, 193119.22, 1600.0479], ["1994-05", 3000000, 242373.25, 1274.8932], ["1994-06", 3000000, 250536.52, 1233.3531], ["1994-07", 3000000, 262350.26, 1177.8147], ["1994-08", 5000000, 288565.36, 1784.691], ["1994-09", 5000000, 308050.82, 1671.8021], ["1994-10", 5000000, 323109.01, 1593.8893], ["1994-11", 5000000, 339038.88, 1518.9998], ["1994-12", 5000000, 364639.6, 1412.3535], ["1995-01", 9420000, 399411.77, 2429.2224], ["1995-02", 9420000, 426709.81, 2273.817], ["1995-03", 9420000, 459197.56, 2112.9468], ["1995-04", 9420000, 464405.23, 2089.253], ["1995-05", 9420000, 472700.71, 2052.5884], ["1995-06", 9420000, 479903.93, 2021.7797], ["1995-07", 9420000, 513000.32, 1891.3438], ["1995-08", 9420000, 548981.17, 1767.383], ["1995-09", 11590000, 583841.72, 2044.6809], ["1995-10", 11590000, 597380.09, 1998.3425], ["1995-11", 11590000, 609667.37, 1958.0677], ["1995-12", 11590000, 627724.98, 1901.7405], ["1996-01", 14800000, 670062.53, 2275.0116], ["1996-02", 14800000, 713973.09, 2135.0945], ["1996-03", 14800000, 744161.33, 2048.4805], ["1996-04", 14800000, 771731.73, 1975.2978], ["1996-05", 14800000, 819783.56, 1859.5152], ["1996-06", 14800000, 857175.73, 1778.3985], ["1996-07", 14800000, 929625.35, 1639.8004], ["1996-08", 14800000, 1009465.74, 1510.1057], ["1996-09", 14800000, 1048283.61, 1454.1866], ["1996-10", 14800000, 1088935.33, 1399.8995], ["1996-11", 14800000, 1129336.99, 1349.8185], ["1996-12", 14800000, 1177255.16, 1294.8765], ["1997-01", 23000000, 1238357.42, 1913.018], ["1997-02", 23000000, 1342478.47, 1764.6465], ["1997-03", 23000000, 1462548.77, 1619.775], ["1997-04", 23000000, 1519522.69, 1559.0422], ["1997-05", 23000000, 1563454.09, 1515.2348], ["1997-06", 23000000, 1580555.26, 1498.8404], ["1997-07", 23000000, 1644428.43, 1440.6221], ["1997-08", 23000000, 1775843.93, 1334.0136], ["1997-09", 33800000, 1843810.94, 1888.1545], ["1997-10", 33800000, 1936300.07, 1797.9651], ["1997-11", 33800000, 2044192.31, 1703.0687], ["1997-12", 33800000, 2138773.27, 1627.7555], ["1998-01", 50250000, 2238086.18, 2312.5785], ["1998-02", 50250000, 2419211.32, 2139.4369], ["1998-03", 50250000, 2544132.86, 2034.3867], ["1998-04", 50250000, 2660776.17, 1945.2031], ["1998-05", 50250000, 2764034.18, 1872.5347], ["1998-06", 50250000, 2840303.86, 1822.2522], ["1998-07", 50250000, 2924099.4, 1770.0322], ["1998-08", 50250000, 3076696.26, 1682.2428], ["1998-09", 67000000, 3272986.65, 2108.4718], ["1998-10", 67000000, 3338049.1, 2067.3752], ["1998-11", 67000000, 3445106.33, 2003.1312], ["1998-12", 67000000, 3560918.94, 1937.9829], ["1999-01", 85000000, 3733658.06, 2344.8853], ["1999-02", 85000000, 3900787.08, 2244.4188], ["1999-03", 85000000, 4113752.51, 2128.2272], ["1999-04", 85000000, 4232569.58, 2068.4834], ["1999-05", 85000000, 4308956.39, 2031.8145], ["1999-06", 103000000, 4409315.58, 2406.0423], ["1999-07", 103000000, 4495810.89, 2359.7523], ["1999-08", 103000000, 4774027.04, 2222.2329], ["1999-09", 103000000, 5089043.24, 2084.6748], ["1999-10", 103000000, 5251315.27, 2020.2558], ["1999-11", 103000000, 5347577.03, 1983.8891], ["1999-12", 103000000, 5530157.32, 1918.3903], ["2000-01", 137000000, 5769484.46, 2445.7991], ["2000-02", 137000000, 6119014.85, 2306.0902], ["2000-03", 137000000, 6446392.35, 2188.9763], ["2000-04", 137000000, 6624181.76, 2130.2254], ["2000-05", 137000000, 6693399.85, 2108.1962], ["2000-06", 137000000, 6930594.2, 2036.0448], ["2000-07", 160000000, 7311208.92, 2254.0732], ["2000-08", 160000000, 7678838.6, 2146.1579], ["2000-09", 160000000, 7903446.01, 2085.1664], ["2000-10", 160000000, 8096753.51, 2035.3837], ["2000-11", 160000000, 8248633.2, 1997.9068], ["2000-12", 160000000, 8474152.51, 1944.7372], ["2001-01", 200000000, 8694480.47, 2369.3193], ["2001-02", 200000000, 8981398.33, 2293.6295], ["2001-03", 200000000, 9610096.21, 2143.579], ["2001-04", 200000000, 11080440.93, 1859.1318], ["2001-05", 200000000, 11412854.16, 1804.9823], ["2001-06", 200000000, 11812304.06, 1743.9443], ["2001-07", 200000000, 12154860.87, 1694.7952], ["2001-08", 240000000, 12786913.64, 1933.2265], ["2001-09", 240000000, 13541341.54, 1825.5208], ["2001-10", 240000000, 14340280.7, 1723.8156], ["2001-11", 240000000, 14584065.47, 1695.0006], ["2001-12", 240000000, 15007003.37, 1647.2309], ["2002-01", 320000000, 15277129.43, 2157.4734], ["2002-02", 320000000, 15582672.01, 2115.17], ["2002-03", 320000000, 15941073.47, 2067.6148], ["2002-04", 320000000, 16100484.21, 2047.1434], ["2002-05", 320000000, 16100484.21, 2047.1434], ["2002-06", 320000000, 16229288.08, 2030.8962], ["2002-07", 320000000, 16699937.43, 1973.6601], ["2002-08", 320000000, 17267735.31, 1908.7622], ["2002-09", 320000000, 17526751.34, 1880.5539], ["2002-10", 380000000, 18105134.13, 2161.8177], ["2002-11", 380000000, 18286185.47, 2140.4136], ["2002-12", 380000000, 18670195.37, 2096.3894], ["2003-01", 440000000, 19304982.01, 2347.5805], ["2003-02", 440000000, 19787606.56, 2290.3225], ["2003-03", 440000000, 20163571.08, 2247.6177], ["2003-04", 440000000, 20526515.36, 2207.876], ["2003-05", 440000000, 21101257.79, 2147.7393], ["2003-06", 440000000, 20383815.03, 2223.3326], ["2003-07", 440000000, 19976138.73, 2268.7067], ["2003-08", 500000000, 20016091.01, 2572.9299], ["2003-09", 500000000, 20376380.64, 2527.4361], ["2003-10", 500000000, 20702402.73, 2487.634], ["2003-11", 500000000, 20868021.96, 2467.8908], ["2003-12", 500000000, 21034966.13, 2448.3044], ["2004-01", 500000000, 21182210.89, 2431.2854], ["2004-02", 500000000, 21097482.05, 2441.0496], ["2004-03", 550000000, 21413944.28, 2645.4725], ["2004-04", 550000000, 21542427.95, 2629.6943], ["2004-05", 550000000, 22016361.36, 2573.0864], ["2004-06", 550000000, 21928295.92, 2583.4201], ["2004-07", 627000000, 21928295.92, 2945.0989], ["2004-08", 627000000, 22410718.43, 2881.7015], ["2004-09", 627000000, 22814111.36, 2830.748], ["2004-10", 627000000, 23201951.25, 2783.4297], ["2004-11", 627000000, 23341162.96, 2766.8287], ["2004-12", 627000000, 23481209.94, 2750.3268], ["2005-01", 627000000, 23269879.05, 2775.3045], ["2005-02", 627000000, 23269879.05, 2775.3045], ["2005-03", 627000000, 23269879.05, 2775.3045], ["2005-04", 627000000, 23595657.35, 2736.9867], ["2005-05", 627000000, 23454083.41, 2753.5077], ["2005-06", 720000000, 23383721.16, 3171.4371], ["2005-07", 720000000, 23430488.6, 3165.1069], ["2005-08", 720000000, 23594502.02, 3143.1051], ["2005-09", 720000000, 23948419.55, 3096.6553], ["2005-10", 720000000, 24068161.65, 3081.249], ["2005-11", 720000000, 24020025.33, 3087.4239], ["2005-12", 720000000, 24116105.43, 3075.1234], ["2006-01", 780000000, 24357266.48, 3298.3997], ["2006-02", 780000000, 24284194.68, 3308.3247], ["2006-03", 780000000, 24721310.19, 3249.8278], ["2006-04", 780000000, 25141572.46, 3195.5042], ["2006-05", 780000000, 25644403.91, 3132.8472], ["2006-06", 780000000, 26157291.99, 3071.4189], ["2006-07", 780000000, 26575808.66, 3023.0501], ["2006-08", 860000000, 27133900.64, 3264.5509], ["2006-09", 860000000, 27947917.66, 3169.4669], ["2006-10", 860000000, 28590719.77, 3098.2081], ["2006-11", 860000000, 28705082.65, 3085.8647], ["2006-12", 860000000, 28733787.73, 3082.7819], ["2007-01", 860000000, 29107326.97, 3043.22], ["2007-02", 950000000, 29311078.26, 3338.3282], ["2007-03", 950000000, 29731303.29, 3291.144], ["2007-04", 950000000, 29939422.42, 3268.2661], ["2007-05", 950000000, 29969361.84, 3265.0011], ["2007-06", 950000000, 29729606.95, 3291.3318], ["2007-07", 950000000, 29789066.16, 3284.7623], ["2007-08", 950000000, 30444425.61, 3214.0531], ["2007-09", 950000000, 30931536.42, 3163.4381], ["2007-10", 950000000, 31395509.47, 3116.6878], ["2007-11", 950000000, 31301322.94, 3126.066], ["2007-12", 950000000, 31426528.23, 3113.6115], ["2008-01", 1060000000, 31929352.69, 3419.4242], ["2008-02", 1060000000, 32120928.8, 3399.03], ["2008-03", 1060000000, 32634863.66, 3345.5019], ["2008-04", 1060000000, 33418100.39, 3267.0917], ["2008-05", 1060000000, 33919371.9, 3218.8096], ["2008-06", 1060000000, 34496001.22, 3165.0045], ["2008-07", 1060000000, 35047937.24, 3115.1619], ["2008-08", 1060000000, 34977841.36, 3121.4047], ["2008-09", 1190000000, 35922243.08, 3412.092], ["2008-10", 1190000000, 36353310.0, 3371.6325], ["2008-11", 1190000000, 36607783.17, 3348.1951], ["2008-12", 1190000000, 36022058.64, 3402.6373], ["2009-01", 1190000000, 35986036.58, 3406.0433], ["2009-02", 1190000000, 36022022.61, 3402.6407], ["2009-03", 1190000000, 36382242.84, 3368.9512], ["2009-04", 1190000000, 36418625.08, 3365.5856], ["2009-05", 1190000000, 36892067.21, 3322.3945], ["2009-06", 1190000000, 37150311.68, 3299.2994], ["2009-07", 1190000000, 36295854.51, 3376.9697], ["2009-08", 1190000000, 36912884.04, 3320.5208], ["2009-09", 1190000000, 37171274.23, 3297.4387], ["2009-10", 1237000000, 37728843.34, 3377.0184], ["2009-11", 1237000000, 38143860.62, 3340.2754], ["2009-12", 1237000000, 38029429.04, 3350.3264], ["2010-01", 1237000000, 37926749.58, 3359.3968], ["2010-02", 1237000000, 37907786.2, 3361.0773], ["2010-03", 1237000000, 38025300.34, 3350.6902], ["2010-04", 1237000000, 38295279.97, 3327.068], ["2010-05", 1237000000, 38134439.8, 3341.1006], ["2010-06", 1237000000, 38145880.13, 3340.0986], ["2010-07", 1237000000, 38378570.0, 3319.8475], ["2010-08", 1237000000, 38758517.84, 3287.3032], ["2010-09", 1237000000, 39010448.21, 3266.0737], ["2010-10", 1237000000, 39400552.69, 3233.7364], ["2010-11", 1237000000, 39372972.3, 3236.0016], ["2010-12", 1237000000, 39270602.57, 3244.4371], ["2011-01", 1300000000, 39816463.95, 3362.9305], ["2011-02", 1300000000, 40095179.2, 3339.5536], ["2011-03", 1300000000, 40792835.31, 3282.4392], ["2011-04", 1300000000, 41172208.68, 3252.1938], ["2011-05", 1300000000, 41806260.7, 3202.8696], ["2011-06", 1300000000, 41601410.02, 3218.6409], ["2011-07", 1300000000, 42021584.26, 3186.4577], ["2011-08", 1300000000, 42992282.86, 3114.5124], ["2011-09", 1300000000, 43344819.58, 3089.1812], ["2011-10", 1300000000, 43934309.12, 3047.732], ["2011-11", 1300000000, 44725126.69, 2993.8428], ["2011-12", 1300000000, 45042675.09, 2972.7364], ["2012-01", 1300000000, 44727376.36, 2993.6923], ["2012-02", 1300000000, 44611085.18, 3001.4961], ["2012-03", 1300000000, 45025968.27, 2973.8394], ["2012-04", 1300000000, 45863451.28, 2919.5361], ["2012-05", 1300000000, 45800528.87, 2923.547], ["2012-06", 1300000000, 45365423.84, 2951.5871], ["2012-07", 1300000000, 44911769.6, 2981.4011], ["2012-08", 1300000000, 45414781.42, 2948.3793], ["2012-09", 1300000000, 46195915.66, 2898.5246], ["2012-10", 1300000000, 46625537.68, 2871.8167], ["2012-11", 1300000000, 46662838.11, 2869.5211], ["2012-12", 1300000000, 46658171.82, 2869.8081], ["2013-01", 1415000000, 47124753.54, 3092.7483], ["2013-02", 1415000000, 46870279.87, 3109.5398], ["2013-03", 1415000000, 46964020.43, 3103.3331], ["2013-04", 1415000000, 47358518.21, 3077.4823], ["2013-05", 1415000000, 47495857.91, 3068.5834], ["2013-06", 1415000000, 48194047.02, 3024.1287], ["2013-07", 1415000000, 48150672.38, 3026.8529], ["2013-08", 1415000000, 48603288.7, 2998.6654], ["2013-09", 1415000000, 49594795.79, 2938.7156], ["2013-10", 1415000000, 50333758.24, 2895.5716], ["2013-11", 1415000000, 50519993.15, 2884.8975], ["2013-12", 1415000000, 51419249.03, 2834.4444], ["2014-01", 1560000000, 52493911.33, 3060.9264], ["2014-02", 1560000000, 53696021.9, 2992.4004], ["2014-03", 1560000000, 54002089.23, 2975.4404], ["2014-04", 1560000000, 54185696.33, 2965.3582], ["2014-05", 1560000000, 53763047.9, 2988.6698], ["2014-06", 1560000000, 53929713.35, 2979.4336], ["2014-07", 1560000000, 54064537.63, 2972.0036], ["2014-08", 1560000000, 54383518.4, 2954.5716], ["2014-09", 1560000000, 54416148.51, 2952.7999], ["2014-10", 1560000000, 55368431.11, 2902.0147], ["2014-11", 1675000000, 54991925.78, 3137.2787], ["2014-12", 1675000000, 54749961.31, 3151.1438], ["2015-01", 1675000000, 54268161.65, 3179.12], ["2015-02", 1675000000, 53573529.18, 3220.3404], ["2015-03", 1675000000, 54521780.65, 3164.3317], ["2015-04", 1675000000, 55345059.53, 3117.2611], ["2015-05", 1675000000, 56241649.5, 3067.5665], ["2015-06", 1675000000, 56489112.76, 3054.1283], ["2015-07", 1675000000, 55788647.76, 3092.475], ["2015-08", 1675000000, 56234956.94, 3067.9316], ["2015-09", 1730000000, 57910758.66, 3076.9757], ["2015-10", 1730000000, 58791002.19, 3030.906], ["2015-11", 1730000000, 58238366.77, 3059.6668], ["2015-12", 1730000000, 59001289.37, 3020.1035], ["2016-01", 1730000000, 59278595.43, 3005.9754], ["2016-02", 1730000000, 59177821.82, 3011.0943], ["2016-03", 1730000000, 59053548.39, 3017.4309], ["2016-04", 1730000000, 59638178.52, 2987.8511], ["2016-05", 1730000000, 60091428.68, 2965.3148], ["2016-06", 1730000000, 60367849.25, 2951.7368], ["2016-07", 1834000000, 60899086.33, 3101.8856], ["2016-08", 1834000000, 61355829.47, 3078.7947], ["2016-09", 1834000000, 61723964.45, 3060.4321], ["2016-10", 1834000000, 62446134.83, 3025.0391], ["2016-11", 1834000000, 63339114.56, 2982.3909], ["2016-12", 1834000000, 65011267.19, 2905.6809], ["2017-01", 1834000000, 66675555.63, 2833.1522], ["2017-02", 2010700000, 67609013.4, 3063.2321], ["2017-03", 2020000000, 68007906.58, 3059.3502], ["2017-04", 2020000000, 69266052.86, 3003.7802], ["2017-05", 2020000000, 69536190.46, 2992.111], ["2017-06", 2020000000, 70009036.56, 2971.9021], ["2017-07", 2170000000, 71059172.11, 3145.4068], ["2017-08", 2170000000, 71357620.63, 3132.2513], ["2017-09", 2170000000, 71721544.49, 3116.3579], ["2017-10", 2170000000, 72381382.7, 3087.9487], ["2017-11", 2170000000, 73329578.82, 3048.0197], ["2017-12", 2170000000, 74568848.7, 2997.3642], ["2018-01", 2170000000, 74404797.23, 3003.973], ["2018-02", 2170000000, 75602714.47, 2956.3753], ["2018-03", 2365000000, 76260458.08, 3194.2504], ["2018-04", 2365000000, 78357620.68, 3108.7595], ["2018-05", 2365000000, 81217673.83, 2999.2856], ["2018-06", 2365000000, 83605473.44, 2913.625], ["2018-07", 2365000000, 85494957.14, 2849.2324], ["2018-08", 2620000000, 92693632.54, 2911.3111], ["2018-09", 2620000000, 98440637.75, 2741.3475], ["2018-10", 2620000000, 99995999.83, 2698.708], ["2018-11", 2620000000, 98396063.83, 2742.5894], ["2018-12", 2620000000, 96929962.48, 2784.0721], ["2019-01", 2620000000, 97443691.28, 2769.3943], ["2019-02", 3150000000, 97297525.75, 3334.6172], ["2019-03", 3150000000, 98591582.84, 3290.8489], ["2019-04", 3150000000, 102485950.4, 3165.7998], ["2019-05", 3150000000, 102967634.3, 3150.9901], ["2019-06", 3150000000, 104275323.3, 3111.4744], ["2019-07", 3150000000, 105391069.2, 3078.5341], ["2019-08", 3150000000, 105791555.3, 3066.88], ["2019-09", 3400000000, 107780436.6, 3249.1982], ["2019-10", 3400000000, 107327758.7, 3262.9024], ["2019-11", 3400000000, 106823318.3, 3278.3104], ["2019-12", 3400000000, 108244068.4, 3235.2812], ["2020-01", 3400000000, 110084217.5, 3181.2008], ["2020-02", 3820000000, 110766739.7, 3552.1493], ["2020-03", 3820000000, 111287343.4, 3535.5323], ["2020-04", 3820000000, 111031382.5, 3543.6828], ["2020-05", 3820000000, 111864117.8, 3517.303], ["2020-06", 3820000000, 112993945.4, 3482.1335], ["2020-07", 3820000000, 115231225.6, 3414.5259], ["2020-08", 3820000000, 117858497.5, 3338.4101], ["2020-09", 3820000000, 119838520.3, 3283.2515], ["2020-10", 3820000000, 121084840.9, 3249.4571], ["2020-11", 3820000000, 124002985.5, 3172.9881], ["2020-12", 3820000000, 124511397.8, 3160.032], ["2021-01", 3820000000, 125109052.5, 3144.9363], ["2021-02", 4400000000, 125084030.7, 3623.1643], ["2021-03", 4400000000, 126822698.7, 3573.4928], ["2021-04", 4400000000, 129283059.1, 3505.4864], ["2021-05", 4400000000, 131377444.6, 3449.6028], ["2021-06", 4400000000, 135502696.4, 3344.5829], ["2021-07", 4400000000, 138530734.6, 3271.4762], ["2021-08", 4400000000, 142047738.5, 3190.4767], ["2021-09", 4970000000, 145000170.6, 3530.4096], ["2021-10", 4970000000, 149683676.1, 3419.9454], ["2021-11", 4970000000, 157946215.1, 3241.04], ["2021-12", 4970000000, 181890861.3, 2814.38], ["2022-01", 7000000000, 191861414.4, 3757.9208], ["2022-02", 7000000000, 205506570.7, 3508.4036], ["2022-03", 7000000000, 232330522.0, 3103.3374], ["2022-04", 7000000000, 244104118.8, 2953.6577], ["2022-05", 7000000000, 260293905.4, 2769.9458], ["2022-06", 7000000000, 285128521.7, 2528.6842], ["2022-07", 9885000000, 299982024.5, 3394.0534], ["2022-08", 9885000000, 309910551.8, 3285.3189], ["2022-09", 9885000000, 319468706.4, 3187.0258], ["2022-10", 9885000000, 330382387.1, 3081.7472], ["2022-11", 9885000000, 338573192.2, 3007.1932], ["2022-12", 9885000000, 353792003.1, 2877.835], ["2023-01", 13563000000, 363059656.8, 3847.8222], ["2023-02", 13563000000, 379940045.1, 3676.867], ["2023-03", 13563000000, 388638695.7, 3594.57], ["2023-04", 13563000000, 409229029.9, 3413.7094], ["2023-05", 13563000000, 424041258.3, 3294.4648], ["2023-06", 13563000000, 472557930.4, 2956.228], ["2023-07", 18103000000, 519349383.3, 3590.2786], ["2023-08", 18103000000, 561648314.2, 3319.8871], ["2023-09", 18103000000, 580000176.8, 3214.8421], ["2023-10", 18103000000, 591136118.2, 3154.2803], ["2023-11", 18103000000, 617291415.1, 3020.6301], ["2023-12", 18103000000, 650872434.8, 2864.7841], ["2024-01", 27587000000, 675842503.6, 4204.3242], ["2024-02", 27587000000, 706877192.0, 4019.7378], ["2024-03", 27587000000, 755708177.3, 3759.9977], ["2024-04", 27587000000, 800449103.0, 3549.8334], ["2024-05", 34070000000, 828453740.2, 4235.8551], ["2024-06", 34070000000, 865563739.8, 4054.2479], ["2024-07", 34070000000, 895944190.9, 3916.773], ["2024-08", 34070000000, 925333028.4, 3792.3752], ["2024-09", 40436000000, 948697241.4, 4390.134], ["2024-10", 40436000000, 979233797.2, 4253.2315], ["2024-11", 40436000000, 986871820.8, 4220.313], ["2024-12", 40436000000, 997722021.5, 4174.4172], ["2025-01", 43469000000, 1017825521.0, 4398.8944], ["2025-02", 43469000000, 1039769053.0, 4306.0591], ["2025-03", 43469000000, 1084255843.0, 4129.3824], ["2025-04", 43469000000, 1128249265.0, 3968.3669], ["2025-05", 43469000000, 1158807201.0, 3863.7204], ["2025-06", 43469000000, 1175225167.0, 3809.744], ["2025-07", 51200000000, 1212464428.0, 4349.4884], ["2025-08", 51200000000, 1253022943.0, 4208.7019], ["2025-09", 51200000000, 1320529083.0, 3993.5508], ["2025-10", 51200000000, 1334940171.0, 3950.4392], ["2025-11", 51200000000, 1345789281.0, 3918.5927], ["2025-12", 51200000000, 1391352094.0, 3790.2699], ["2026-01", 60618000000, 1418826819.0, 4400.5751], ["2026-02", 60618000000, 1457962230.0, 4282.4525], ["2026-03", 60618000000, 1489736792.0, 4191.1122], ["2026-04", 60618000000, 1558626311.0, 4005.8698], ["2026-05", 60618000000, 1590804560.0, 3924.8404], ["2026-06", 60618000000, 1627176923.0, 3837.1083]];
+const GOV = [["Konuk (II)", "Nejat Konuk", "1983-12", "1985-07", 19, 89.5, 98.5, -4.5, -2.9, "UBP"], ["Eroğlu (I–IV)", "Derviş Eroğlu", "1985-07", "1994-01", 102, 6421.7, 4299.6, 48.2, 4.7, "UBP"], ["Atun (I–III)", "Hakkı Atun", "1994-01", "1996-08", 31, 393.3, 732.0, -40.7, -18.3, "DP"], ["Eroğlu (V–VII)", "Derviş Eroğlu", "1996-08", "2004-01", 89, 3278.4, 1998.4, 61.0, 6.6, "UBP"], ["Talat", "Mehmet Ali Talat", "2004-01", "2005-04", 15, 25.4, 11.4, 12.6, 9.9, "CTP"], ["Soyer (I–II)", "Ferdi Sabit Soyer", "2005-04", "2009-05", 49, 89.8, 56.4, 21.4, 4.9, "CTP"], ["Eroğlu", "Derviş Eroğlu", "2009-05", "2010-05", 12, 3.9, 3.4, 0.6, 0.6, "UBP"], ["Küçük", "İrsen Küçük", "2010-05", "2013-06", 37, 14.4, 26.4, -9.5, -3.2, "UBP"], ["Siber", "Sibel Siber", "2013-06", "2013-08", 2, 0.0, 0.8, -0.8, null, "CTP"], ["Yorgancıoğlu", "Özkan Yorgancıoğlu", "2013-08", "2015-07", 23, 18.4, 14.8, 3.1, 1.6, "CTP"], ["Kalyoncu", "Ömer Kalyoncu", "2015-07", "2016-04", 9, 3.3, 6.9, -3.4, null, "CTP"], ["Özgürgün", "Hüseyin Özgürgün", "2016-04", "2018-02", 22, 25.4, 26.8, -1.1, -0.6, "UBP"], ["Erhürman", "Tufan Erhürman", "2018-02", "2019-05", 15, 45.2, 36.2, 6.6, 5.2, "CTP"], ["Tatar", "Ersin Tatar", "2019-05", "2020-12", 19, 21.3, 20.9, 0.3, 0.2, "UBP"], ["Saner", "Ersan Saner", "2020-12", "2021-11", 11, 30.1, 26.9, 2.6, null, "UBP"], ["Sucuoğlu", "Faiz Sucuoğlu", "2021-11", "2022-05", 6, 40.8, 64.8, -14.5, null, "UBP"], ["Üstel", "Ünal Üstel", "2022-05", "2026-06", 49, 766.0, 525.1, 38.5, 8.3, "UBP"]];
 
-    const monthMap = {
-        'Jan': 0, 'Feb': 1, 'Mar': 2, 'Apr': 3, 'May': 4, 'Jun': 5,
-        'Jul': 6, 'Aug': 7, 'Sep': 8, 'Oct': 9, 'Nov': 10, 'Dec': 11
-    };
+// ---- data model ----
+const D = RAW.map(r=>({m:r[0], nom:r[1], nomTL:r[1]/1e6, cpi:r[2], reel:r[3]}));
+const idx = Object.fromEntries(D.map((d,i)=>[d.m,i]));
+const MONTHS=['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+const label = m => { const [y,mo]=m.split('-'); return MONTHS[+mo-1]+' '+y; };
+const fmtPct = v => (v>=0?'+':'−')+Math.abs(v).toLocaleString('tr-TR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+const fmtTL  = v => v.toLocaleString('tr-TR',{maximumFractionDigits:0})+' ₺';
 
-    const chartData = rawData.map(line => {
-        const parts = line.split('|').map(p => p.trim());
-        if (parts.length < 7) return null;
+// adjustment months (nominal changed vs previous)
+const adjustments = D.map((d,i)=> i>0 && d.nom!==D[i-1].nom ? i : -1).filter(i=>i>0);
 
-        const dateStr = parts[1]; // "May-77"
-        const [mon, yr] = dateStr.split('-');
-        let year = parseInt(yr);
-        year += year < 50 ? 2000 : 1900;
-        const month = monthMap[mon];
-        
-        const minWage = parseFloat(parts[2]);
-        const usdtl = parseFloat(parts[4]);
-        const realWage = parseFloat(parts[6]);
-        
-        const usdWage = usdtl ? (minWage / usdtl) : null;
+// ---- populate selects ----
+const $start=document.getElementById('start'), $end=document.getElementById('end');
+D.forEach(d=>{ const o1=new Option(label(d.m),d.m), o2=new Option(label(d.m),d.m); $start.add(o1); $end.add(o2); });
+$start.value='2015-01'; $end.value='2026-06';
 
-        return {
-            date: new Date(year, month, 1),
-            nominal: minWage,
-            real: realWage,
-            usd: usdWage
-        };
-    }).filter(Boolean);
+// ---- presets ----
+const lastM = D[D.length-1].m;
+const presets=[
+  {id:'pkktc',label:'KKTC (1983→)', s:D[0].m, e:lastM},
+  {id:'pall',label:"2015'ten bugüne", s:'2015-01', e:lastM},
+  {id:'p5',  label:'Son 5 yıl',  s:D[D.length-61].m, e:lastM},
+  {id:'p12', label:'Son 12 ay', s:D[D.length-13].m, e:lastM},
+  {id:'pcri',label:'TL krizi (Eyl 21→)', s:'2021-09', e:lastM},
+  {id:'pcov',label:'Pandemi (Şub 20→)', s:'2020-02', e:lastM},
+];
+const $pre=document.getElementById('presets');
+presets.forEach(p=>{ const b=document.createElement('button'); b.className='preset'; b.textContent=p.label; b.dataset.id=p.id;
+  b.onclick=()=>{ $start.value=p.s; $end.value=p.e; render(); }; $pre.appendChild(b); });
 
-    // Sort just in case
-    chartData.sort((a, b) => a.date - b.date);
+// ---- charts ----
+let realChart, nomChart, logScale=true;
+const gridColor='rgba(21,32,27,.07)', tickColor='#5C6B63';
+const baseFont={family:"'IBM Plex Mono', monospace", size:11};
 
-    // 2. Update KPI Cards
-    const latest = chartData[chartData.length - 1];
-    const formatDate = (date) => date.toLocaleDateString('tr-TR', { month: 'short', year: 'numeric' });
-    
-    document.getElementById('kpiNominal').textContent = '₺' + latest.nominal.toLocaleString('tr-TR');
-    document.getElementById('kpiNominalDate').textContent = formatDate(latest.date);
-    
-    document.getElementById('kpiReal').textContent = Math.round(latest.real).toLocaleString('tr-TR');
-    document.getElementById('kpiRealDate').textContent = formatDate(latest.date);
-    
-    document.getElementById('kpiUsd').textContent = '$' + (latest.usd ? latest.usd.toFixed(2) : 'N/A');
-    document.getElementById('kpiUsdDate').textContent = formatDate(latest.date);
+function buildCharts(){
+  const ctxR=document.getElementById('realChart');
+  realChart=new Chart(ctxR,{type:'line',data:{labels:[],datasets:[
+    {
+      data:[], borderWidth:2.4, tension:.25, pointHoverRadius:6, order:1,
+      fill:{target:{value:100}, above:'rgba(12,124,97,.14)', below:'rgba(178,58,36,.14)'},
+      segment:{borderColor:c=> (c.p0.parsed.y>=100 && c.p1.parsed.y>=100)?'#0C7C61':((c.p0.parsed.y<100&&c.p1.parsed.y<100)?'#B23A24':'#7d6a4e')},
+    },
+    { // 100 reference line
+      data:[], borderColor:'#9AA79E', borderWidth:1, borderDash:[5,4],
+      pointRadius:0, pointHoverRadius:0, fill:false, tension:0, order:0,
+    }]},
+    options:baseOpts(v=>v.toLocaleString('tr-TR',{maximumFractionDigits:1}),
+      (c)=>{ const d=D[c[0].dataIndex+startI()]; return label(d.m); },
+      (c)=>{ const v=c.parsed.y; const diff=v-100;
+        return ' Endeks: '+v.toLocaleString('tr-TR',{maximumFractionDigits:1})+'  ('+fmtPct(diff)+' başl.)'; },
+      100)
+  });
 
-    // 3. Chart Setup
-    const ctx = document.getElementById('wageChart').getContext('2d');
-    
-    Chart.defaults.color = '#8b949e';
-    Chart.defaults.font.family = "'Space Grotesk', sans-serif";
+  const ctxN=document.getElementById('nomChart');
+  nomChart=new Chart(ctxN,{type:'line',data:{labels:[],datasets:[
+    {label:'Asgari ücret', data:[], borderColor:'#B07C1E', backgroundColor:'#B07C1E',
+     borderWidth:2.4, tension:.15, pointRadius:0, pointHoverRadius:5, yAxisID:'y'},
+    {label:'TÜFE endeksi', data:[], borderColor:'#5A6E7C', backgroundColor:'#5A6E7C',
+     borderWidth:1.8, tension:.15, pointRadius:0, pointHoverRadius:5, borderDash:[5,4], yAxisID:'y2'},
+  ]},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:false},
+        tooltip:{backgroundColor:'#15201B',padding:12,titleFont:baseFont,bodyFont:baseFont,cornerRadius:8,
+          callbacks:{title:c=>{const d=D[c[0].dataIndex+startI()];return label(d.m);},
+            label:c=> c.datasetIndex===0? '  Ücret: '+fmtTL(c.parsed.y) : '  TÜFE: '+c.parsed.y.toLocaleString('tr-TR',{maximumFractionDigits:0})}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:tickColor,font:baseFont,maxTicksLimit:8,autoSkip:true}},
+        y:{type:logScale?'logarithmic':'linear',position:'left',grid:{color:gridColor},
+           ticks:{color:'#B07C1E',font:baseFont,callback:v=>fmtTL(v)},title:{display:true,text:'Ücret ₺',color:'#B07C1E',font:baseFont}},
+        y2:{type:logScale?'logarithmic':'linear',position:'right',grid:{display:false},
+           ticks:{color:'#5A6E7C',font:baseFont,callback:v=>v.toLocaleString('tr-TR',{notation:'compact'})},title:{display:true,text:'TÜFE',color:'#5A6E7C',font:baseFont}},
+      }}
+  });
+}
 
-    const chart = new Chart(ctx, {
-        type: 'line',
-        data: {
-            datasets: [
-                {
-                    label: 'Cari Ücret (₺)',
-                    data: chartData.map(d => ({ x: d.date, y: d.nominal })),
-                    borderColor: '#58a6ff',
-                    backgroundColor: 'rgba(88, 166, 255, 0.1)',
-                    borderWidth: 2,
-                    pointRadius: 0, 
-                    pointHoverRadius: 5,
-                    pointHoverBackgroundColor: '#58a6ff',
-                    tension: 0.1,
-                    yAxisID: 'yNominal',
-                    hidden: false
-                },
-                {
-                    label: 'Reel Ücret (Baz: 1977)',
-                    data: chartData.map(d => ({ x: d.date, y: d.real })),
-                    borderColor: '#f778ba',
-                    backgroundColor: 'rgba(247, 120, 186, 0.1)',
-                    borderWidth: 2,
-                    pointRadius: 0,
-                    pointHoverRadius: 5,
-                    pointHoverBackgroundColor: '#f778ba',
-                    tension: 0.1,
-                    yAxisID: 'yLinear',
-                    hidden: false
-                },
-                {
-                    label: 'USD Karşılığı ($)',
-                    data: chartData.map(d => ({ x: d.date, y: d.usd })),
-                    borderColor: '#3fb950',
-                    backgroundColor: 'rgba(63, 185, 80, 0.1)',
-                    borderWidth: 2,
-                    pointRadius: 0,
-                    pointHoverRadius: 5,
-                    pointHoverBackgroundColor: '#3fb950',
-                    tension: 0.1,
-                    yAxisID: 'yLinear',
-                    hidden: false
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            interaction: {
-                mode: 'index',
-                intersect: false,
-            },
-            plugins: {
-                tooltip: {
-                    backgroundColor: '#161b22',
-                    borderColor: '#30363d',
-                    borderWidth: 1,
-                    titleColor: '#c9d1d9',
-                    bodyColor: '#c9d1d9',
-                    padding: 12,
-                    callbacks: {
-                        title: function(tooltipItems) {
-                            return formatDate(tooltipItems[0].raw.x);
-                        },
-                        label: function(context) {
-                            let label = context.dataset.label || '';
-                            if (label) label += ': ';
-                            if (context.parsed.y !== null) {
-                                if (context.dataset.yAxisID === 'yPercent') {
-                                    let val = context.parsed.y;
-                                    label += (val >= 0 ? '+' : '') + val.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + '%';
-                                } else if (context.dataset.yAxisID === 'yNominal') {
-                                    label += '₺' + context.parsed.y.toLocaleString('tr-TR', {maximumFractionDigits: 0});
-                                } else if (context.dataset.label.includes('USD')) {
-                                    label += '$' + context.parsed.y.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-                                } else {
-                                    label += context.parsed.y.toLocaleString('tr-TR', {maximumFractionDigits: 0});
-                                }
-                            }
-                            return label;
-                        }
-                    }
-                },
-                legend: { display: false }
-            },
-            scales: {
-                x: {
-                    type: 'time',
-                    time: {
-                        unit: 'year',
-                        displayFormats: { year: 'yyyy' }
-                    },
-                    grid: {
-                        color: 'rgba(48, 54, 61, 0.5)',
-                        drawTicks: false
-                    },
-                    ticks: {
-                        maxRotation: 0,
-                        autoSkip: true,
-                        maxTicksLimit: 12
-                    }
-                },
-                yNominal: {
-                    type: 'linear',
-                    position: 'left',
-                    grid: { color: 'rgba(48, 54, 61, 0.5)' },
-                    ticks: {
-                        callback: function(value) {
-                            if (value >= 1e9) return '₺' + (value / 1e9) + 'Mr';
-                            if (value >= 1e6) return '₺' + (value / 1e6) + 'M';
-                            if (value >= 1e3) return '₺' + (value / 1e3) + 'B';
-                            return '₺' + value;
-                        }
-                    },
-                    title: { display: true, text: 'Cari Ücret (Nominal)', color: '#58a6ff' },
-                    display: true
-                },
-                yLinear: {
-                    type: 'linear',
-                    position: 'right',
-                    grid: { drawOnChartArea: false },
-                    ticks: { callback: function(value) { return value.toLocaleString('tr-TR'); } },
-                    title: { display: true, text: 'Reel / USD ($)', color: '#f778ba' },
-                    display: true
-                },
-                yPercent: {
-                    type: 'linear',
-                    position: 'left',
-                    grid: { color: 'rgba(48, 54, 61, 0.5)' },
-                    ticks: {
-                        callback: function(value) { return (value >= 0 ? '+' : '') + value.toFixed(0) + '%'; }
-                    },
-                    title: { display: true, text: 'Başlangıç Tarihine Göre Değişim (%)', color: '#c9d1d9' },
-                    display: false // Gizli başlangıç durumu
-                }
-            }
-        }
-    });
+function baseOpts(yfmt,titleCb,labelCb,refLine){
+  return {responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+    plugins:{legend:{display:false},
+      tooltip:{backgroundColor:'#15201B',padding:12,titleFont:baseFont,bodyFont:baseFont,cornerRadius:8,
+        filter:item=>item.datasetIndex===0,
+        callbacks:{title:titleCb,label:labelCb}}},
+    scales:{
+      x:{grid:{display:false},ticks:{color:tickColor,font:baseFont,maxTicksLimit:8,autoSkip:true}},
+      y:{grid:{color:gridColor},ticks:{color:tickColor,font:baseFont,callback:yfmt}}}};
+}
 
-    // 4. Date Input Limits Setup
-    const firstDate = chartData[0].date;
-    const lastDate = chartData[chartData.length-1].date;
-    
-    const toMonthStr = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
-    
-    const startDateInput = document.getElementById('startDate');
-    const endDateInput = document.getElementById('endDate');
+let _startI=0; const startI=()=>_startI;
 
-    startDateInput.min = toMonthStr(firstDate);
-    startDateInput.max = toMonthStr(lastDate);
-    endDateInput.min = toMonthStr(firstDate);
-    endDateInput.max = toMonthStr(lastDate);
+function render(){
+  let s=$start.value, e=$end.value;
+  if(idx[s]>idx[e]){ // guard: swap if reversed
+    [s,e]=[e,s]; $start.value=s; $end.value=e;
+  }
+  const i0=idx[s], i1=idx[e]; _startI=i0;
+  const a=D[i0], b=D[i1];
 
-    // Varsayılan değerleri ata
-    startDateInput.value = toMonthStr(firstDate);
-    endDateInput.value = toMonthStr(lastDate);
+  // metrics (multiplicative)
+  const N=b.nom/a.nom-1, E=b.cpi/a.cpi-1, R=(1+N)/(1+E)-1;
+  const months=i1-i0;
+  const annual = months>=12 ? Math.pow(1+R,12/months)-1 : null;
 
-    // 5. Master Update Function
-    function applyScaleAndData() {
-        const scaleType = document.querySelector('.scale-btn.active').dataset.scale;
-        
-        // Get dates from inputs
-        const startStr = startDateInput.value;
-        const endStr = endDateInput.value;
-        
-        let minD = startStr ? new Date(startStr + '-01T00:00:00') : null;
-        let maxD = endStr ? new Date(endStr + '-01T00:00:00') : null;
-        
-        // X Ekseni sınırlarını ayarla
-        chart.options.scales.x.min = minD;
-        chart.options.scales.x.max = maxD;
-        
-        // Yüzde değişim için başlangıç verisini bul
-        let baseIdx = 0;
-        if (minD) {
-            baseIdx = chartData.findIndex(d => d.date >= minD);
-            if (baseIdx === -1) baseIdx = 0;
-        }
-        const base = chartData[baseIdx] || chartData[0];
+  document.getElementById('c-nom').textContent=fmtPct(N*100);
+  document.getElementById('c-nom-sub').textContent=fmtTL(a.nomTL)+' → '+fmtTL(b.nomTL);
+  document.getElementById('c-cpi').textContent=fmtPct(E*100);
+  document.getElementById('c-cpi-sub').textContent=months+' ayda fiyat düzeyi';
+  const rc=document.getElementById('c-real-card');
+  rc.className='card hero '+(R>0.001?'pos':R<-0.001?'neg':'');
+  document.getElementById('c-real').textContent=fmtPct(R*100);
+  document.getElementById('c-real-sub').textContent = annual!=null ? 'yıllık ≈ '+fmtPct(annual*100) : label(s)+' → '+label(e);
 
-        if (scaleType === 'percent') {
-            // Verileri normalize et (Yüzde değişim)
-            chart.data.datasets[0].data = chartData.map((d, i) => ({
-                x: d.date,
-                y: i < baseIdx || !base.nominal ? null : ((d.nominal / base.nominal) - 1) * 100
-            }));
-            chart.data.datasets[1].data = chartData.map((d, i) => ({
-                x: d.date,
-                y: i < baseIdx || !base.real ? null : ((d.real / base.real) - 1) * 100
-            }));
-            chart.data.datasets[2].data = chartData.map((d, i) => ({
-                x: d.date,
-                y: i < baseIdx || !base.usd || !d.usd ? null : ((d.usd / base.usd) - 1) * 100
-            }));
-            
-            // Eksenleri güncelle
-            chart.options.scales.yNominal.display = false;
-            chart.options.scales.yLinear.display = false;
-            chart.options.scales.yPercent.display = true;
-            
-            chart.data.datasets[0].yAxisID = 'yPercent';
-            chart.data.datasets[1].yAxisID = 'yPercent';
-            chart.data.datasets[2].yAxisID = 'yPercent';
-            
-            // Başlığı güncelle
-            chart.options.scales.yPercent.title.text = `${formatDate(base.date)} Tarihine Göre Değişim (%)`;
-            
-        } else {
-            // Ham verileri geri yükle
-            chart.data.datasets[0].data = chartData.map(d => ({ x: d.date, y: d.nominal }));
-            chart.data.datasets[1].data = chartData.map(d => ({ x: d.date, y: d.real }));
-            chart.data.datasets[2].data = chartData.map(d => ({ x: d.date, y: d.usd }));
-            
-            // Eksen tiplerini ayarla (Log veya Linear)
-            chart.options.scales.yNominal.type = scaleType;
-            chart.options.scales.yLinear.type = scaleType;
-            
-            chart.options.scales.yNominal.display = true;
-            chart.options.scales.yLinear.display = true;
-            chart.options.scales.yPercent.display = false;
-            
-            chart.data.datasets[0].yAxisID = 'yNominal';
-            chart.data.datasets[1].yAxisID = 'yLinear';
-            chart.data.datasets[2].yAxisID = 'yLinear';
-        }
-        
-        chart.update();
-    }
+  // verdict
+  const vd=document.getElementById('verdict'), vt=document.getElementById('v-tag'), vx=document.getElementById('v-text');
+  vd.className='verdict '+(R>0.001?'pos':R<-0.001?'neg':'flat');
+  if(R>0.001){ vt.textContent='Kazanç'; vx.innerHTML='Seçili dönemde asgari ücretin satın alma gücü <strong>'+fmtPct(R*100)+'</strong> arttı: nominal '+fmtPct(N*100)+', enflasyonu ('+fmtPct(E*100)+') aştı.'; }
+  else if(R<-0.001){ vt.textContent='Erime'; vx.innerHTML='Seçili dönemde nominal artış (<strong>'+fmtPct(N*100)+'</strong>) enflasyonu ('+fmtPct(E*100)+') karşılamadı; reel kayıp <strong>'+fmtPct(R*100)+'</strong>.'; }
+  else{ vt.textContent='Sabit'; vx.innerHTML='Ücret artışı enflasyonu tam olarak takip etti; satın alma gücü fiilen değişmedi.'; }
 
-    // 6. Event Listeners
-    const toggleNominal = document.getElementById('toggleNominal');
-    const toggleReal = document.getElementById('toggleReal');
-    const toggleUsd = document.getElementById('toggleUsd');
+  // real index rebased to start
+  const slice=D.slice(i0,i1+1);
+  const labels=slice.map(d=>label(d.m));
+  const rebased=slice.map(d=>d.reel/a.reel*100);
+  const ptR = slice.map((d,k)=> adjustments.includes(i0+k)?4.5:0);
+  realChart.data.labels=labels;
+  realChart.data.datasets[0].data=rebased;
+  realChart.data.datasets[0].pointRadius=ptR;
+  realChart.data.datasets[0].pointBackgroundColor='#15201B';
+  realChart.data.datasets[0].pointBorderColor='#15201B';
+  realChart.data.datasets[1].data=slice.map(()=>100);
+  realChart.update();
 
-    function updateDatasetVisibility() {
-        chart.data.datasets[0].hidden = !toggleNominal.checked;
-        chart.data.datasets[1].hidden = !toggleReal.checked;
-        chart.data.datasets[2].hidden = !toggleUsd.checked;
-        chart.update();
-    }
+  // nominal + cpi
+  nomChart.data.labels=labels;
+  nomChart.data.datasets[0].data=slice.map(d=>d.nomTL);
+  nomChart.data.datasets[1].data=slice.map(d=>d.cpi);
+  nomChart.update();
 
-    toggleNominal.addEventListener('change', updateDatasetVisibility);
-    toggleReal.addEventListener('change', updateDatasetVisibility);
-    toggleUsd.addEventListener('change', updateDatasetVisibility);
+  // adjustment table
+  const body=document.getElementById('adjBody'); body.innerHTML='';
+  const inRange=adjustments.filter(i=>i>=i0 && i<=i1);
+  if(inRange.length===0){ body.innerHTML='<tr><td colspan="4" style="color:var(--muted);text-align:center">Bu dönemde ücret ayarlaması yok.</td></tr>'; }
+  inRange.forEach(i=>{
+    const cur=D[i], prev=D[i-1];
+    const step=cur.nom/prev.nom-1;
+    const realAtAdj=cur.reel/a.reel*100;
+    const tr=document.createElement('tr');
+    tr.innerHTML='<td>'+label(cur.m)+'</td>'+
+      '<td>'+fmtTL(cur.nomTL)+'</td>'+
+      '<td class="pos-t">'+fmtPct(step*100)+'</td>'+
+      '<td class="'+(realAtAdj>=100?'pos-t':'neg-t')+'">'+realAtAdj.toLocaleString('tr-TR',{maximumFractionDigits:1})+'</td>';
+    body.appendChild(tr);
+  });
 
-    // Scale Toggle
-    document.querySelectorAll('.scale-btn').forEach(btn => {
-        btn.addEventListener('click', function() {
-            document.querySelectorAll('.scale-btn').forEach(b => b.classList.remove('active'));
-            this.classList.add('active');
-            applyScaleAndData();
-        });
-    });
+  // sync preset highlight
+  document.querySelectorAll('.preset').forEach(btn=>{
+    const p=presets.find(x=>x.id===btn.dataset.id);
+    btn.classList.toggle('on', p && p.s===s && p.e===e);
+  });
+}
 
-    // Time Range Toggle (Quick Filters)
-    document.querySelectorAll('.time-btn').forEach(btn => {
-        btn.addEventListener('click', function() {
-            document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
-            this.classList.add('active');
-            const years = this.dataset.years;
-            
-            let start = new Date(firstDate); 
-            let end = new Date(lastDate);
-            
-            if (years !== 'all') {
-                start = new Date(end);
-                start.setFullYear(start.getFullYear() - parseInt(years));
-            }
-            
-            // Update date inputs to match quick filter
-            startDateInput.value = toMonthStr(start);
-            endDateInput.value = toMonthStr(end);
-            
-            applyScaleAndData();
-        });
-    });
+$start.onchange=render; $end.onchange=render;
+document.getElementById('tg-log').onclick=function(){
+  logScale=!logScale; this.classList.toggle('on',logScale);
+  nomChart.options.scales.y.type=logScale?'logarithmic':'linear';
+  nomChart.options.scales.y2.type=logScale?'logarithmic':'linear';
+  nomChart.update();
+};
 
-    // Custom Date Input Listeners
-    startDateInput.addEventListener('change', () => {
-        document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
-        applyScaleAndData();
-    });
-    
-    endDateInput.addEventListener('change', () => {
-        document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
-        applyScaleAndData();
-    });
+// ---- government + party panel ----
+let govMode='total';
+const PARTY_COL={CTP:'var(--ctp)',DP:'var(--dp)',UBP:'var(--ubp)'};
+const govAnnual = g => Math.pow(1+g[7]/100, 12/g[4])-1; // annualized real
 
-    // Initial Render
-    applyScaleAndData();
+function partyAgg(){
+  const out={};
+  ['CTP','DP','UBP'].forEach(p=>{
+    const ps=GOV.filter(g=>g[9]===p);
+    const months=ps.reduce((a,g)=>a+g[4],0);
+    const comp=ps.reduce((a,g)=>a*(1+g[7]/100),1)-1;
+    const ann=Math.pow(1+comp,12/months)-1;
+    out[p]={n:ps.length,months,comp:comp*100,ann:ann*100};
+  });
+  return out;
+}
+function renderParty(){
+  const agg=partyAgg(), box=document.getElementById('partyCards'); box.innerHTML='';
+  [['CTP','ctp'],['DP','dp'],['UBP','ubp']].forEach(([p,cls])=>{
+    const a=agg[p], yrs=(a.months/12).toFixed(1);
+    const primary = govMode==='total'? a.comp : a.ann;
+    const el=document.createElement('div'); el.className='pcard '+cls;
+    el.innerHTML=`<div class="pname">${p}${a.n===1?' <span style="font-weight:400;font-size:11px;color:var(--muted)">(tek hükümet)</span>':''}</div>`+
+      `<div class="pmeta">${a.n} hükümet · ${yrs} yıl iktidar</div>`+
+      `<div class="pbig ${primary>=0?'pos-t':'neg-t'}">${fmtPct(primary)}</div>`+
+      `<div class="psub">${govMode==='total'?'bileşik reel · yıllık '+fmtPct(a.ann):'yıllık reel · bileşik '+fmtPct(a.comp)}</div>`;
+    box.appendChild(el);
+  });
+}
+function renderGov(){
+  renderParty();
+  const list=document.getElementById('govList'); list.innerHTML='';
+  const metric = g => govMode==='total' ? g[7] : govAnnual(g)*100;
+  const ranked=[...GOV].sort((a,b)=>metric(b)-metric(a));
+  const maxAbs=Math.max(...ranked.map(g=>Math.abs(metric(g))));
+  ranked.forEach((g,i)=>{
+    const [name,pm,start,end,months,nom,infl,real,annualStored,pty]=g;
+    const v=metric(g), pct=Math.abs(v)/maxAbs*49, short=months<12, col=PARTY_COL[pty];
+    const row=document.createElement('div');
+    row.className='govrow'+(i===0 && v>0?' win':'');
+    row.title=`${pm} · ${pty} · ${label(start)} → ${label(end)} · ${months} ay\nNominal ${fmtPct(nom)} · TÜFE ${fmtPct(infl)} · Reel ${fmtPct(real)}`;
+    row.innerHTML =
+      (i===0 && v>0 ? '<span class="winbadge">En yüksek reel artış</span>' : '')+
+      `<div class="govname"><span class="pdot" style="background:${col}"></span><div>${name}<small>${pty} · ${label(start)} – ${label(end)}${short?' · kısa':''}</small></div></div>`+
+      `<div class="govbar-track"><div class="govbar ${v>=0?'pos':'neg'}" style="width:${pct}%;background:${col}"></div></div>`+
+      `<div class="govval">${fmtPct(v)}</div>`;
+    row.onclick=()=>{ $start.value=start; $end.value=end; render();
+      document.querySelector('.controls').scrollIntoView({behavior:'smooth',block:'start'}); };
+    list.appendChild(row);
+  });
+  const best=ranked[0], agg=partyAgg();
+  const byParty=Object.entries(agg).sort((a,b)=>b[1].ann-a[1].ann);
+  document.getElementById('govNote').innerHTML =
+    `En yüksek reel artış: <strong style="color:var(--ink)">${best[0]}</strong> (${best[1]}, ${best[9]}) — `+
+    `${govMode==='total'?'toplam':'yıllık'} <strong>${fmtPct(govMode==='total'?best[7]:govAnnual(best)*100)}</strong>. `+
+    `Yıllık ortalamada partiler: <strong style="color:var(--ctp)">CTP ${fmtPct(agg.CTP.ann)}</strong>, `+
+    `<strong style="color:var(--ubp)">UBP ${fmtPct(agg.UBP.ann)}</strong>, `+
+    `<strong style="color:var(--dp)">DP ${fmtPct(agg.DP.ann)}</strong> (tek hükümet, 1994–96 kriz dönemi). `+
+    `UBP'nin bileşik toplamı (${fmtPct(agg.UBP.comp)}) büyük ölçüde 30+ yıllık iktidar süresini yansıtır — yıllık oran daha adil bir karşılaştırmadır.`;
+}
+document.querySelectorAll('#tg-total,#tg-annual').forEach(btn=>{
+  btn.onclick=function(){ govMode=this.dataset.mode;
+    document.getElementById('tg-total').classList.toggle('on',govMode==='total');
+    document.getElementById('tg-annual').classList.toggle('on',govMode==='annual');
+    renderGov(); };
+});
 
+buildCharts(); render(); renderGov();
 </script>
-
 </body>
 </html>
